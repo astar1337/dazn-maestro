@@ -1,0 +1,13 @@
+# Shows player controls only if hidden (tapping while visible would hide them),
+# then copies the elapsed-time label into maestro.copiedText.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      notVisible: ${output.sel.elapsedTime}
+    commands:
+      - tapOn:
+          point: "50%,30%"
+- copyTextFrom:
+    text: ${output.sel.elapsedTime}
+    index: 0   # elapsed is usually left of duration; switch to an id if you have one

@@ -1,0 +1,12 @@
+{
+  "name": "dazn-api-contract",
+  "private": true,
+  "description": "Device-free API contract tests. Run before the Maestro stages; a red API stage stops the UI stages.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "ajv": "^8.17.1"
+  }
+}

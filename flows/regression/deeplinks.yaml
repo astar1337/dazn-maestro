@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: "Regression: deep link behaviour signed-out vs signed-in"
+tags:
+  - regression
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+# Signed out: deep link must land on sign-in, not crash or show a blank page
+- runFlow: ../../subflows/launch_clean.yaml
+- openLink: ${TEST_EVENT_DEEPLINK}
+- extendedWaitUntil:
+    visible: ${output.sel.signInEntry}
+    timeout: 20000
+# Signed in: the same link lands on the event detail
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/login.yaml
+- openLink: ${TEST_EVENT_DEEPLINK}
+- extendedWaitUntil:
+    visible: ${output.sel.playButton}
+    timeout: 20000

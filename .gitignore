@@ -1,0 +1,14 @@
+# Secrets and per-market config
+env/*.env
+!env/*.env.example
+docker/vpn/*.conf
+
+# Binaries and outputs
+apps/
+reports/
+
+# API layer
+api/node_modules/
+api/test-results/
+api/playwright-report/
+.DS_Store

@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: "Regression: offline state shows an error, not a blank screen"
+tags:
+  - regression
+  - android-only   # setAirplaneMode is Android-only; run.sh excludes this tag on iOS
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/login.yaml
+- setAirplaneMode: enabled
+- runFlow:
+    file: ../../subflows/open_tab.yaml
+    env:
+      TAB: ${output.sel.tabSchedule}
+- extendedWaitUntil:
+    visible: ${output.sel.offlineError}
+    timeout: 20000

@@ -1,0 +1,4 @@
+appId: ${APP_ID}
+---
+- tapOn: ${output.sel.consentAccept}
+- assertNotVisible: ${output.sel.consentAccept}

@@ -1,0 +1,130 @@
+# API contract -> Android (Docker + VPN) -> iOS (macOS + host VPN)
+# A red API stage stops both device stages.
+#
+# Repo secrets, per region (example for DE):
+#   ENV_FILE_DE      full contents of env/de.env
+#   WG_CONF_DE       full contents of docker/vpn/de.conf
+#   DAZN_APK_URL     authenticated/internal URL to the Android APK
+#   IOS_APP_URL      URL to a zipped *simulator* .app build
+
+name: e2e
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 1 * * *"   # nightly regression
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region (de, pl, uk)"
+        default: "de"
+      tags:
+        description: "Tags (comma-separated)"
+        default: "smoke"
+
+env:
+  REGION: ${{ inputs.region || 'de' }}
+  TAGS: ${{ github.event_name == 'schedule' && 'smoke,regression' || inputs.tags || 'smoke' }}
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write env file
+        run: printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+        env:
+          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
+      - name: Contract tests
+        working-directory: api
+        run: |
+          npm install
+          set -a; source "../env/${REGION}.env"; set +a
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-api
+          path: reports/
+
+  android:
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write env, VPN config, APK
+        run: |
+          printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+          printf '%s\n' "$WG_CONF" > "docker/vpn/${REGION}.conf"
+          mkdir -p apps && curl -fsSL "$DAZN_APK_URL" -o apps/dazn.apk
+        env:
+          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'de')] }}
+          DAZN_APK_URL: ${{ secrets.DAZN_APK_URL }}
+      - name: Run (Docker + VPN)
+        run: |
+          docker compose --env-file "env/${REGION}.env" up --build \
+            --abort-on-container-exit --exit-code-from maestro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-android-${{ env.REGION }}
+          path: reports/
+
+  ios:
+    needs: api
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Maestro + WireGuard
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          brew install wireguard-tools bash
+      - name: Write env + VPN config, bring VPN up (host-level; simulator uses host network)
+        run: |
+          printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+          printf '%s\n' "$WG_CONF" > "/tmp/${REGION}.conf"
+          sudo wg-quick up "/tmp/${REGION}.conf"
+        env:
+          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'de')] }}
+      - name: Boot simulator with region locale, install app
+        run: |
+          set -a; source "env/${REGION}.env"; set +a
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array "${LOCALE%%_*}"
+          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale -string "$LOCALE"
+          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID"
+          curl -fsSL "$IOS_APP_URL" -o /tmp/app.zip && unzip -q /tmp/app.zip -d /tmp/app
+          xcrun simctl install "$UDID" "$(find /tmp/app -name '*.app' -maxdepth 2 | head -n1)"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+        env:
+          IOS_APP_URL: ${{ secrets.IOS_APP_URL }}
+      - name: Run
+        run: ./run.sh --platform ios --region "$REGION" --tags "$TAGS" --device "$UDID"
+      - name: VPN down
+        if: always()
+        run: sudo wg-quick down "/tmp/${REGION}.conf" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-ios-${{ env.REGION }}
+          path: reports/

@@ -1,0 +1,7 @@
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: ${output.sel.osPermissionDeny}
+    commands:
+      - tapOn: ${output.sel.osPermissionDeny}

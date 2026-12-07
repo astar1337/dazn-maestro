@@ -1,0 +1,8 @@
+# Usage:
+# - runFlow:
+#     file: ../../subflows/open_tab.yaml
+#     env:
+#       TAB: ${output.sel.tabSchedule}
+appId: ${APP_ID}
+---
+- tapOn: ${TAB}

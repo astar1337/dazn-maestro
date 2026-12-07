@@ -1,0 +1,18 @@
+# WireGuard client config for the DE exit. Copy to de.conf (gitignored) and fill
+# in from your provider. Residential or company-owned exits get blocked far less
+# than commercial VPN datacenter ranges.
+
+[Interface]
+PrivateKey = <client-private-key>
+Address = 10.0.0.2/32
+DNS = 1.1.1.1
+# Keep the Docker bridge reachable so noVNC (port 6080) still works from the host.
+# Adjust 172.16.0.0/12 if your Docker networks use another range.
+PostUp = ip route add 172.16.0.0/12 via $(ip route | awk '/default/ {print $3; exit}') dev eth0
+PreDown = ip route del 172.16.0.0/12 || true
+
+[Peer]
+PublicKey = <server-public-key>
+Endpoint = <de-server-host>:51820
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25

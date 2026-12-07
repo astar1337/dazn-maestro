@@ -1,0 +1,30 @@
+# Runs in every flow's onFlowStart.
+# 1. Copies env vars into output.cfg (the only place env is mapped explicitly)
+# 2. Loads locale strings and platform selectors into output.str / output.sel
+# 3. Region gate: fails fast if the device is not exiting from the expected country
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/config.js
+    env:
+      REGION: ${REGION}
+      COUNTRY_CODE: ${COUNTRY_CODE}
+      LOCALE: ${LOCALE}
+      REGION_GATE: ${REGION_GATE}
+      GEO_URL: ${GEO_URL}
+      GEO_FIELD: ${GEO_FIELD}
+      DAZN_EMAIL: ${DAZN_EMAIL}
+      DAZN_PASSWORD: ${DAZN_PASSWORD}
+      API_BASE: ${API_BASE}
+      AUTH_PATH: ${AUTH_PATH}
+      TOKEN_FIELD: ${TOKEN_FIELD}
+      ENTITLEMENTS_PATH: ${ENTITLEMENTS_PATH}
+      ENTITLED_FIELD: ${ENTITLED_FIELD}
+      RAILS_PATH: ${RAILS_PATH}
+      RAIL_TITLE_FIELD: ${RAIL_TITLE_FIELD}
+- runScript: ../scripts/strings.js
+- runScript: ../scripts/selectors.js
+- runFlow:
+    when:
+      true: ${output.cfg.regionGate}
+    file: assert_region.yaml

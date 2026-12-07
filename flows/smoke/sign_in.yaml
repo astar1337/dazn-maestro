@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: "Smoke: sign in with region-matched test account"
+tags:
+  - smoke
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/api_preconditions.yaml
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/login.yaml
+- assertVisible: ${output.sel.homeMarker}

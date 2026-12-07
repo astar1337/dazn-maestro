@@ -1,0 +1,29 @@
+# Fresh, independent start: wipe state, deny notification prompts, clear consent.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+# Wait for whichever appears first after the splash: consent banner or sign-in entry
+- extendedWaitUntil:
+    visible: "(${output.sel.consentAccept})|(${output.sel.signInEntry})"
+    timeout: 30000
+# Fallback for OS permission dialogs that slip through launchApp permissions
+- runFlow:
+    when:
+      platform: Android
+    file: ../platform/android/system_dialogs.yaml
+- runFlow:
+    when:
+      platform: iOS
+    file: ../platform/ios/permission_alerts.yaml
+- runFlow:
+    when:
+      visible: ${output.sel.consentAccept}
+    file: dismiss_consent.yaml

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Runs inside the maestro container: wait for emulator, set locale, install app, run.
+set -euo pipefail
+cd /work
+set -a; source "env/${REGION}.env"; set +a
+
+SERIAL="localhost:5555"   # android container shares this network namespace
+
+echo "⏳ waiting for emulator adb at $SERIAL"
+adb start-server >/dev/null
+for _ in $(seq 1 90); do
+  adb connect "$SERIAL" >/dev/null 2>&1 || true
+  if adb -s "$SERIAL" get-state 2>/dev/null | grep -q device; then break; fi
+  sleep 5
+done
+adb -s "$SERIAL" wait-for-device
+
+boot_wait() {
+  until [[ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do
+    sleep 5
+  done
+}
+boot_wait
+echo "✅ emulator booted"
+
+# Locale: de_DE -> de-DE. Needs a rootable (google_apis) image.
+WANT_LOCALE="${LOCALE//_/-}"
+CUR_LOCALE="$(adb -s "$SERIAL" shell getprop persist.sys.locale | tr -d '\r')"
+if [[ "$CUR_LOCALE" != "$WANT_LOCALE" ]]; then
+  echo "🌍 setting locale $WANT_LOCALE"
+  adb -s "$SERIAL" root >/dev/null 2>&1 || true
+  sleep 3
+  adb connect "$SERIAL" >/dev/null 2>&1 || true
+  adb -s "$SERIAL" shell "setprop persist.sys.locale $WANT_LOCALE; setprop ctl.restart zygote"
+  sleep 10
+  boot_wait
+fi
+
+if [[ -f /apps/dazn.apk ]]; then
+  echo "📦 installing app"
+  adb -s "$SERIAL" install -r -g /apps/dazn.apk
+else
+  echo "⚠️  /apps/dazn.apk not mounted; assuming the app is already installed"
+fi
+
+exec ./run.sh --platform android --region "$REGION" --tags "${TAGS:-smoke}" --device "$SERIAL"

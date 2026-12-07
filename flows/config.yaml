@@ -1,0 +1,9 @@
+# Maestro workspace config. This folder (flows/) is the workspace root:
+#   maestro test flows/
+# Tag filtering beyond this (smoke/regression/pixels/android-only) is done by run.sh.
+flows:
+  - "smoke/*"
+  - "regression/*"
+
+excludeTags:
+  - flaky   # quarantined: fix or delete, never leave here forever

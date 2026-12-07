@@ -1,0 +1,49 @@
+# Android E2E in Docker with all device traffic exiting through a VPN.
+# Linux host with KVM only (not macOS Docker Desktop).
+#
+#   docker compose --env-file env/de.env up --build \
+#     --abort-on-container-exit --exit-code-from maestro
+#
+# Watch the emulator: http://localhost:6080 (noVNC)
+
+services:
+  vpn:
+    image: lscr.io/linuxserver/wireguard:latest
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - ${VPN_CONF:?set VPN_CONF in the env file}:/config/wg_confs/wg0.conf:ro
+    ports:
+      - "6080:6080"   # noVNC lives in the vpn namespace because android shares it
+    healthcheck:
+      test: ["CMD-SHELL", "wg show wg0 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  android:
+    image: ${ANDROID_IMAGE:-budtmo/docker-android:emulator_14.0}
+    network_mode: "service:vpn"   # every byte the emulator sends exits via the VPN
+    devices:
+      - /dev/kvm
+    environment:
+      EMULATOR_DEVICE: "Samsung Galaxy S10"
+      WEB_VNC: "true"
+    depends_on:
+      vpn:
+        condition: service_healthy
+
+  maestro:
+    build: ./docker/maestro
+    network_mode: "service:vpn"   # same egress as the device -> region gate is truthful
+    working_dir: /work
+    volumes:
+      - .:/work
+      - ${APK_PATH:-./apps/dazn.apk}:/apps/dazn.apk:ro
+    environment:
+      REGION: ${REGION:?set REGION in the env file}
+      TAGS: ${TAGS:-smoke}
+    command: ["bash", "docker/maestro/entrypoint.sh"]
+    depends_on:
+      - android

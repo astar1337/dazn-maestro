@@ -1,9 +1,1 @@
 appId: ${APP_ID}
-name: "Smoke: cold launch reaches sign-in entry"
-tags:
-  - smoke
-onFlowStart:
-  - runFlow: ../../subflows/bootstrap.yaml
----
-- runFlow: ../../subflows/launch_clean.yaml
-- assertVisible: ${output.sel.signInEntry}

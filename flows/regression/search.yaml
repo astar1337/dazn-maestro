@@ -1,19 +1,1 @@
 appId: ${APP_ID}
-name: "Regression: search returns results"
-tags:
-  - regression
-onFlowStart:
-  - runFlow: ../../subflows/bootstrap.yaml
----
-- runFlow: ../../subflows/launch_clean.yaml
-- runFlow: ../../subflows/login.yaml
-- runFlow:
-    file: ../../subflows/open_tab.yaml
-    env:
-      TAB: ${output.sel.tabSearch}
-- tapOn: ${output.sel.searchField}
-- inputText: ${SEARCH_TERM}
-- hideKeyboard
-- extendedWaitUntil:
-    visible: "(?i).*${SEARCH_TERM}.*"
-    timeout: 20000

@@ -1,10 +1,1 @@
 appId: ${APP_ID}
----
-- runFlow:
-    when:
-      platform: Android
-    file: ../platform/android/back.yaml
-- runFlow:
-    when:
-      platform: iOS
-    file: ../platform/ios/back.yaml

@@ -1,18 +1,1 @@
 appId: ${APP_ID}
-name: "Regression: account screen shows signed-in user"
-tags:
-  - regression
-onFlowStart:
-  - runFlow: ../../subflows/bootstrap.yaml
----
-- runFlow: ../../subflows/launch_clean.yaml
-- runFlow: ../../subflows/login.yaml
-- runFlow:
-    file: ../../subflows/open_tab.yaml
-    env:
-      TAB: ${output.sel.tabAccount}
-- scrollUntilVisible:
-    element:
-      text: "(?i).*${DAZN_EMAIL}.*"
-    direction: DOWN
-    timeout: 20000

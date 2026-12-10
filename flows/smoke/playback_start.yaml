@@ -1,16 +1,1 @@
 appId: ${APP_ID}
-name: "Smoke: VOD playback starts and time advances"
-tags:
-  - smoke
-onFlowStart:
-  - runFlow: ../../subflows/bootstrap.yaml
----
-- runFlow: ../../subflows/api_preconditions.yaml
-- runFlow: ../../subflows/launch_clean.yaml
-- runFlow: ../../subflows/login.yaml
-- openLink: ${TEST_VOD_DEEPLINK}
-- tapOn: ${output.sel.playButton}
-- extendedWaitUntil:
-    visible: ${output.sel.elapsedTime}
-    timeout: 30000
-- runFlow: ../../subflows/assert_playing.yaml

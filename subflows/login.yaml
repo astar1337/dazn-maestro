@@ -1,15 +1,1 @@
-# UI login. Credentials come only from env (DAZN_EMAIL / DAZN_PASSWORD).
-# Use a test account registered in the same country as REGION: EU portability
-# means a PL account on a DE IP still gets the PL catalogue.
 appId: ${APP_ID}
----
-- tapOn: ${output.sel.signInEntry}
-- tapOn: ${output.sel.emailField}
-- inputText: ${DAZN_EMAIL}
-- tapOn: ${output.sel.passwordField}
-- inputText: ${DAZN_PASSWORD}
-- hideKeyboard
-- tapOn: ${output.sel.signInSubmit}
-- extendedWaitUntil:
-    visible: ${output.sel.homeMarker}
-    timeout: 45000

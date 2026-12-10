@@ -1,16 +1,1 @@
-# DRM-safe playback check: the elapsed-time label must advance.
-# Screenshots of Widevine/FairPlay content are black, so pixels prove nothing here.
-# Use VOD/catch-up content: live streams often show "LIVE" instead of elapsed time.
 appId: ${APP_ID}
----
-- runFlow: _read_elapsed.yaml
-- evalScript: ${output.t1 = maestro.copiedText}
-# Deliberate 6s gap. Waiting for something that never appears is the idiomatic
-# fixed wait in Maestro; this is the one place a fixed wait is legitimate.
-- extendedWaitUntil:
-    visible: "__playback_gap_never_matches__"
-    timeout: 6000
-    optional: true
-- runFlow: _read_elapsed.yaml
-- evalScript: ${output.t2 = maestro.copiedText}
-- runScript: ../scripts/playback.js

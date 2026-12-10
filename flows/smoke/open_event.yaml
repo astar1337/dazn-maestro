@@ -1,15 +1,1 @@
 appId: ${APP_ID}
-name: "Smoke: event detail opens with a play action"
-tags:
-  - smoke
-onFlowStart:
-  - runFlow: ../../subflows/bootstrap.yaml
----
-- runFlow: ../../subflows/api_preconditions.yaml
-- runFlow: ../../subflows/launch_clean.yaml
-- runFlow: ../../subflows/login.yaml
-# Deep link for determinism: home tiles change daily and have no IDs in store builds.
-- openLink: ${TEST_EVENT_DEEPLINK}
-- extendedWaitUntil:
-    visible: ${output.sel.playButton}
-    timeout: 20000

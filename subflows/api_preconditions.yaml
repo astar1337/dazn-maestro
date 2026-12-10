@@ -1,13 +1,1 @@
-# API login + entitlement precondition. No-op until API_BASE/AUTH_PATH/TOKEN_FIELD are set.
 appId: ${APP_ID}
----
-- runFlow:
-    when:
-      true: ${output.cfg.apiEnabled}
-    commands:
-      - runScript: ../scripts/api/auth.js
-      - runFlow:
-          when:
-            true: ${!!output.cfg.entitlementsPath}
-          commands:
-            - runScript: ../scripts/api/entitlement.js

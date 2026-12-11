@@ -8,12 +8,15 @@ function v(x) {
   return s;
 }
 
-var missing = ['LOCALE', 'DAZN_EMAIL', 'DAZN_PASSWORD'].filter(function (k) {
-  return !v(this[k]);
-}, this);
+var required = {
+  LOCALE: v(LOCALE),
+  DAZN_EMAIL: v(DAZN_EMAIL),
+  DAZN_PASSWORD: v(DAZN_PASSWORD)
+};
+var missing = Object.keys(required).filter(function (k) { return !required[k]; });
 if (missing.length) {
   throw new Error('Missing env: ' + missing.join(', ') +
-    '. Run via ./run.sh --region <region> so env/<region>.env is loaded.');
+    '. Select the environment in Studio, or run via ./run.sh --region <region>.');
 }
 
 output.cfg = {

@@ -1,18 +1,23 @@
-// Semantic name -> selector, per platform -> output.sel
-// Flows only ever reference output.sel.<name>; no raw strings in YAML.
+// Two lookup tables. Flows reference names, never raw values.
 //
-// Store builds have no test IDs, so selectors are locale text from output.str.
-// If you get builds with testIDs / accessibility IDs, switch the affected flows
-// to `tapOn: { id: ${output.sel.x} }` and put the IDs in the platform blocks below.
-// That is the single biggest stability win available.
+//   output.sel.<name>  -> TEXT selectors (regex, from strings.js, change per language)
+//                         usage: - tapOn: ${output.sel.emailField}
+//
+//   output.id.<name>   -> ID selectors (resource-id / accessibilityIdentifier,
+//                         same in every language, differ per platform)
+//                         usage: - tapOn:
+//                                    id: ${output.id.signInEntry}
+//
+// Prefer an id whenever the inspector shows a readable one (not obfuscated like "a3f").
 
 var s = output.str;
-var platform = String(maestro.platform).toLowerCase(); // "android" | "ios" | "web"
+var platform = String(maestro.platform).toLowerCase(); // "android" | "ios"
 
-var common = {
+output.sel = {
   consentAccept: s.consentAccept,
   signInEntry: s.signInEntry,
   emailField: s.emailField,
+  emailContinue: s.emailContinue,
   passwordField: s.passwordField,
   signInSubmit: s.signInSubmit,
   homeMarker: s.homeMarker,
@@ -25,22 +30,16 @@ var common = {
   playButton: s.playButton,
   offlineError: s.offlineError,
   osPermissionDeny: s.osPermissionDeny,
-  // Player time label, e.g. 0:42 / 12:05 / 1:02:03
+  // Player time label, e.g. 0:42 / 12:05 / 1:02:03 (not language-specific)
   elapsedTime: '\\d{1,2}:\\d{2}(:\\d{2})?'
 };
 
-var android = {
-  // Example override once IDs exist:
-  // playButton: 'com.dazn:id/play_button'
+var ids = {
+  android: {
+    signInEntry: 'toolbar_sign_in'
+  },
+  ios: {
+    // add accessibility identifiers once you have an iOS build
+  }
 };
-
-var ios = {
-  // Example override once accessibility IDs exist:
-  // playButton: 'player.play'
-};
-
-var overrides = platform === 'ios' ? ios : android;
-var sel = {};
-for (var k in common) sel[k] = common[k];
-for (var k2 in overrides) sel[k2] = overrides[k2];
-output.sel = sel;
+output.id = ids[platform] || {};

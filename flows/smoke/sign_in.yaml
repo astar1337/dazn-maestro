@@ -12,7 +12,11 @@ onFlowStart:
     clearState: true
     permissions:
       notifications: deny
-
+- assertVisible:
+    id: "LpButton"
+    index: 1
+- tapOn:
+    point: 78%,6%
 # 2. Landing page: tap Log in (tapOn waits for the element itself, so no assert before)
 - tapOn:
     id: ${output.id.signInEntry}

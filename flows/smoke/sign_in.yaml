@@ -4,6 +4,8 @@ tags:
   - smoke
   - critical
   - login
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
 ---
 # 1. Fresh start: no saved session, notification prompt denied up front
 - launchApp:

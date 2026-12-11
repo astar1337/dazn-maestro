@@ -1,1 +1,29 @@
 appId: ${APP_ID}
+name: "Smoke: valid login"
+tags:
+  - smoke
+  - critical
+  - login
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+# 1. Fresh start: no saved session, notification prompt denied up front
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+
+# 2. Consent/GDPR banner: always shown after clearState, but give it time to appear
+- extendedWaitUntil:
+    visible: ${output.sel.consentAccept}
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: ${output.sel.consentAccept}
+    commands:
+      - tapOn: ${output.sel.consentAccept}
+
+# 3. Landing page: tap Log in (tapOn waits for the element itself, so no assert before)
+- tapOn:
+    id: ${output.id.signInEntry}

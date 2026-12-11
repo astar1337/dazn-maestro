@@ -1,10 +1,19 @@
 // Maps env vars (passed explicitly by subflows/bootstrap.yaml) into output.cfg.
 // Every other script reads output.cfg, never env directly.
 function v(x) {
-  // Unset -e vars can arrive as undefined or as the literal "${NAME}"
-  if (typeof x === 'undefined' || x === null) return '';
-  var s = String(x);
-  return s.indexOf('${') === 0 ? '' : s.trim();
+  if (x === undefined || x === null) return '';
+  var s = String(x).trim();
+  // Unpassed -e vars arrive as "undefined", "null" or a literal "${NAME}"
+  if (s === 'undefined' || s === 'null' || s.indexOf('${') === 0) return '';
+  return s;
+}
+
+var missing = ['LOCALE', 'DAZN_EMAIL', 'DAZN_PASSWORD'].filter(function (k) {
+  return !v(this[k]);
+}, this);
+if (missing.length) {
+  throw new Error('Missing env: ' + missing.join(', ') +
+    '. Run via ./run.sh --region <region> so env/<region>.env is loaded.');
 }
 
 output.cfg = {

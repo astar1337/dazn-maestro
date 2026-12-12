@@ -23,7 +23,10 @@ var STRINGS = {
     signOut: '(?i)sign out|log out',
     playButton: '(?i)play|watch( now)?|resume',
     offlineError: '(?i).*(no internet|offline|connection).*',
-    osPermissionDeny: "(?i)don.t allow|deny"
+    osPermissionDeny: "(?i)don.t allow|deny",
+    landingLogin: 'Log in',
+    landingExplore: 'Explore'
+
   },
   de: {
     consentAccept: 'Alle akzeptieren|Akzeptieren|Zustimmen',

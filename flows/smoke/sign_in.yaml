@@ -15,8 +15,7 @@ onFlowStart:
 - assertVisible:
     id: "LpButton"
     index: 1
+# 3. Landing page: tap Log in (LpButton is shared with Explore, text decides)
 - tapOn:
-    point: 78%,6%
-# 2. Landing page: tap Log in (tapOn waits for the element itself, so no assert before)
-- tapOn:
-    id: ${output.id.signInEntry}
+    id: ${output.id.landingButton}
+    text: ${output.sel.landingLogin}

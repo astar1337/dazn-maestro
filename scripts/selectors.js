@@ -31,16 +31,14 @@ output.sel = {
   offlineError: s.offlineError,
   osPermissionDeny: s.osPermissionDeny,
   landingLogin: s.landingLogin,
-  landingExplore: s.landingExplore
-  
+  landingExplore: s.landingExplore,
   // Player time label, e.g. 0:42 / 12:05 / 1:02:03 (not language-specific)
   elapsedTime: '\\d{1,2}:\\d{2}(:\\d{2})?'
 };
 
 var ids = {
   android: {
-    lpButton: 'LpButton', 
-    signInEntry: 'toolbar_sign_in'
+    signInEntry: ''
   },
   ios: {
     // add accessibility identifiers once you have an iOS build

@@ -1,29 +1,32 @@
 # API contract -> Android (Docker + VPN) -> iOS (macOS + host VPN)
 # A red API stage stops both device stages.
 #
-# Repo secrets, per region (example for DE):
-#   ENV_FILE_DE      full contents of env/de.env
-#   WG_CONF_DE       full contents of docker/vpn/de.conf
-#   DAZN_APK_URL     authenticated/internal URL to the Android APK
-#   IOS_APP_URL      URL to a zipped *simulator* .app build
+# Repo secrets:
+#   DAZN_EMAIL / DAZN_PASSWORD   one test account for all regions
+#                                (optional per-region override: DAZN_EMAIL_<REGION> / DAZN_PASSWORD_<REGION>)
+#   WG_CONF_<REGION>             contents of docker/vpn/<region>.conf (CI runners are not in your market)
+#   DAZN_APK_URL                 URL to the Android APK
+#   IOS_APP_URL                  URL to a zipped *simulator* .app build
+# Everything non-secret comes from the committed env/<region>.env.example.
 
 name: e2e
 
 on:
-  pull_request:
-  schedule:
-    - cron: "17 1 * * *"   # nightly regression
+  # Manual only until APK/VPN/simulator-build secrets exist. Then re-enable:
+  # pull_request:
+  # schedule:
+  #   - cron: "17 1 * * *"
   workflow_dispatch:
     inputs:
       region:
-        description: "Region (de, pl, uk)"
-        default: "de"
+        description: "Region (pl, de, uk)"
+        default: "pl"
       tags:
         description: "Tags (comma-separated)"
         default: "smoke"
 
 env:
-  REGION: ${{ inputs.region || 'de' }}
+  REGION: ${{ inputs.region || 'pl' }}
   TAGS: ${{ github.event_name == 'schedule' && 'smoke,regression' || inputs.tags || 'smoke' }}
 
 jobs:
@@ -34,10 +37,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Write env file
-        run: printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+      - name: Build env file
+        run: tools/write_env.sh "$REGION"
         env:
-          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
+          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
+          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
       - name: Contract tests
         working-directory: api
         run: |
@@ -62,14 +66,15 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Write env, VPN config, APK
+      - name: Build env file, VPN config, APK
         run: |
-          printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+          tools/write_env.sh "$REGION"
           printf '%s\n' "$WG_CONF" > "docker/vpn/${REGION}.conf"
           mkdir -p apps && curl -fsSL "$DAZN_APK_URL" -o apps/dazn.apk
         env:
-          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
-          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'de')] }}
+          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
+          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'pl')] }}
           DAZN_APK_URL: ${{ secrets.DAZN_APK_URL }}
       - name: Run (Docker + VPN)
         run: |
@@ -96,14 +101,15 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           brew install wireguard-tools bash
-      - name: Write env + VPN config, bring VPN up (host-level; simulator uses host network)
+      - name: Build env file, bring VPN up (host-level; simulator uses host network)
         run: |
-          printf '%s\n' "$ENV_FILE" > "env/${REGION}.env"
+          tools/write_env.sh "$REGION"
           printf '%s\n' "$WG_CONF" > "/tmp/${REGION}.conf"
           sudo wg-quick up "/tmp/${REGION}.conf"
         env:
-          ENV_FILE: ${{ secrets[format('ENV_FILE_{0}', inputs.region || 'de')] }}
-          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'de')] }}
+          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
+          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'pl')] }}
       - name: Boot simulator with region locale, install app
         run: |
           set -a; source "env/${REGION}.env"; set +a

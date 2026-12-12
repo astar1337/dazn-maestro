@@ -1,5 +1,5 @@
 # One-off: do the DAZN splits install and launch on GitHub's x86_64 emulator?
-name: apk-check
+name: Apk-check for Android apps
 on: workflow_dispatch
 
 jobs:

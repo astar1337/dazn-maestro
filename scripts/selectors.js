@@ -38,10 +38,9 @@ output.sel = {
 
 var ids = {
   android: {
-    signInEntry: ''
+    landingButton: 'LpButton',        // shared by Explore + Log in; ALWAYS pair with text
+    browseSignIn: 'toolbar_sign_in'   // sign-in in the toolbar of the Explore/browse page
   },
-  ios: {
-    // add accessibility identifiers once you have an iOS build
-  }
+  ios: {}
 };
 output.id = ids[platform] || {};

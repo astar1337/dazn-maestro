@@ -15,7 +15,8 @@ onFlowStart:
 - assertVisible:
     id: "LpButton"
     index: 1
-# 3. Landing page: tap Log in (LpButton is shared with Explore, text decides)
+# 2. Landing page: tap Log in (LpButton is shared with Explore, text decides)
 - tapOn:
     id: ${output.id.landingButton}
-    text: ${output.sel.landingLogin}
+    containsChild:
+      text: ${output.sel.landingLogin}

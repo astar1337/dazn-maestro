@@ -24,6 +24,13 @@ on:
       tags:
         description: "Tags (comma-separated)"
         default: "smoke"
+      flow:
+        description: "Single flow (overrides tags)"
+        type: choice
+        default: "all (use tags)"
+        options:
+          - "all (use tags)"
+          - flows/smoke/sign_in.yaml 
 
 env:
   REGION: ${{ inputs.region || 'pl' }}

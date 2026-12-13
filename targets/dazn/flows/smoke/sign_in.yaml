@@ -4,19 +4,61 @@ tags:
   - smoke
   - critical
   - login
+env:
+  SHOT: smoke-sign-in
 onFlowStart:
   - runFlow: ../../subflows/bootstrap.yaml
 ---
+# Screens and IDs recorded on the real app (Galaxy S25, 13 Dec 2026). Steps use resource IDs,
+# which are the same in every language; only the landing "Log in" button needs its text,
+# because Explore and Log in share the LpButton ID.
+
 # 1. Fresh start: no saved session, notification prompt denied up front
 - launchApp:
     clearState: true
     permissions:
       notifications: deny
-- assertVisible:
-    id: "LpButton"
-    index: 1
-# 2. Landing page: tap Log in (LpButton is shared with Explore, text decides)
+
+# 2. Landing page: tap "Log in"
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.landingButtonText}
+      text: ${output.sel.landingLogin}
+    timeout: 20000
+- takeScreenshot: reports/screenshots/${SHOT}/1-landing
 - tapOn:
     id: ${output.id.landingButton}
     containsChild:
       text: ${output.sel.landingLogin}
+
+# 3. "Log in or sign up": enter the email, then "Get started"
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.emailField}
+    timeout: 15000
+- tapOn:
+    id: ${output.id.emailField}
+- inputText: ${output.cfg.email}
+- takeScreenshot: reports/screenshots/${SHOT}/2-email-entered
+- tapOn:
+    id: ${output.id.emailSubmit}
+
+# 4. "Welcome back!": password page for that email
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.passwordField}
+    timeout: 15000
+- assertVisible:
+    text: ${output.cfg.email}          # the page repeats the email it is logging in
+- assertVisible:
+    id: ${output.id.loginSubmit}
+    enabled: false                     # "Log in" stays disabled until a password is typed
+- takeScreenshot: reports/screenshots/${SHOT}/3-password-page
+
+# 5. TODO (Adam): password step, e.g.
+# - tapOn:
+#     id: ${output.id.passwordField}
+# - inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
+# - tapOn:
+#     id: ${output.id.loginSubmit}
+# - then wait for a signed-in marker on the next screen

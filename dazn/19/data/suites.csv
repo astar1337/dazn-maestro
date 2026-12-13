@@ -1,0 +1,2 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"Flow file: `targets/dazn/flows/regression/profile_settings_tour.yaml`","416134","Regression: Profile & Settings tour (open each option, check its page, screenshot, back)","dazn","2026-12-13","failed","2026-12-13","","regression","",""

@@ -1,0 +1,109 @@
+# Sauce Labs My Demo App on GitHub's cloud: Docker emulator (+ optional WireGuard VPN).
+# Not app-sealed, so it runs on emulators.
+#
+#   PR touching demo or shared code -> smoke only (~4 min)
+#   nightly + manual                -> full suite: smoke,regression (~15 min)
+#
+# Secrets (optional): WG_CONF_<REGION>. Without it the demo runs without VPN, region gate off.
+
+name: demo-e2e
+
+on:
+  pull_request:
+    paths:
+      - "targets/demo/**"
+      - "subflows/**"
+      - "scripts/**"
+      - "run.sh"
+      - "tools/**"
+      - "docker/**"
+      - "docker-compose*.yml"
+      - "env/demo-*"
+      - ".github/workflows/demo-e2e.yml"
+  schedule:
+    - cron: "17 2 * * *"   # nightly, 03:17 Warsaw (winter time); runs from the default branch only
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region (needs env/demo-<region>.env.example)"
+        default: "de"
+      tags:
+        description: "Tags (comma-separated; full suite is smoke,regression)"
+        default: "smoke,regression"
+      flow:
+        description: "Optional single flow, e.g. targets/demo/flows/smoke/login.yaml"
+        default: ""
+
+concurrency:
+  group: demo-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DEMO_REGION: ${{ inputs.region || 'de' }}
+  DEMO_TAGS: ${{ github.event_name == 'pull_request' && 'smoke' || inputs.tags || 'smoke,regression' }}
+  FLOW: ${{ inputs.flow || '' }}
+
+jobs:
+  demo-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check flows (seconds, before the emulator build)
+        run: python3 tools/check_flows.py demo
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build env file (public demo users, no secrets needed)
+        run: tools/write_env.sh "demo-${DEMO_REGION}"
+
+      - name: Download demo app APK from its public release
+        run: tools/fetch_demo_app.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: VPN config (optional)
+        id: vpn
+        run: |
+          if [[ -n "$WG_CONF" ]]; then
+            printf '%s\n' "$WG_CONF" > "docker/vpn/${DEMO_REGION}.conf"
+            echo "VPN_CONF=./docker/vpn/${DEMO_REGION}.conf" >> "env/demo-${DEMO_REGION}.env"
+            echo "files=-f docker-compose.yml -f docker-compose.vpn.yml" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No WG_CONF_${DEMO_REGION^^} secret: running without VPN, region gate off (runner is not in ${DEMO_REGION^^})"
+            echo "REGION_GATE=off" >> "env/demo-${DEMO_REGION}.env"
+            echo "files=-f docker-compose.yml" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'de')] }}
+
+      - name: Run (Docker emulator) - tags ${{ env.DEMO_TAGS }}
+        run: |
+          [[ "$FLOW" == targets/demo/* ]] || FLOW=""
+          export TARGET=demo FLOW TAGS="$DEMO_TAGS"
+          docker compose ${{ steps.vpn.outputs.files }} --env-file "env/demo-${DEMO_REGION}.env" \
+            up --build --abort-on-container-exit --exit-code-from maestro
+
+      - name: Build report (screenshots + results table)
+        if: always()
+        run: |
+          # The container wrote reports/ as root; take ownership so the runner can add to it
+          sudo chown -R "$(id -u):$(id -g)" reports 2>/dev/null || true
+          mkdir -p reports
+          python3 tools/build_report.py reports
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report-demo-${{ env.DEMO_REGION }}
+          path: reports/

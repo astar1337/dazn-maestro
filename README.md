@@ -102,14 +102,30 @@ Locally, open `reports/index.html` after `./run.sh`. In CI, download the
 | regression | `login_locked_out` | locked-out user is refused |
 | regression | `login_validation` | empty username / password errors |
 
-PRs run the whole demo suite (`smoke,regression`).
+PRs that touch demo or shared code run demo smoke; the full suite runs nightly and on demand.
 
-## CI (`.github/workflows/e2e.yml`)
+## CI: three workflows
 
-| Job | Trigger | Runs on |
-|---|---|---|
-| `demo-emulator` | every PR, or manual with target `demo` | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
-| `api` → `dazn-device` | manual with target `dazn` | GitHub cloud → your self-hosted Mac + phone |
+| Workflow | Trigger | Time | Runs on |
+|---|---|---|---|
+| `pr-checks` | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
+| `demo-e2e` | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
+| `dazn-device` | manual only (`api` → `dazn-device`) | depends | GitHub cloud → your self-hosted Mac + phone |
+
+**`pr-checks`** is the gate. Run the same thing locally with `tools/pr_checks.sh`. It fails a PR when:
+
+| Check | Catches |
+|---|---|
+| Flow tree | a referenced flow/script is missing, or a flow has no commands (empty placeholder) |
+| Selectors | `${output.sel.X}` / `${output.id.X}` used in a flow but not defined, in **any** language block; invalid regexes |
+| YAML / JS / shell syntax | files that don't parse |
+| Executable bits | a script committed without `+x` (CI "Permission denied") |
+| Forbidden files | committed `env/*.env`, `docker/vpn/*.conf`, `.apk`/`.aab`/`.ipa`/keystores |
+| Credentials | a filled `EMAIL`/`PASSWORD`/`TOKEN` in a DAZN env template |
+| Env templates | a template missing `REGION`, `COUNTRY_CODE`, `LOCALE` or `ANDROID_APP_ID` |
+
+Make **only `pr-checks`** a required status check (Settings → Branches → branch protection on `main`).
+`demo-e2e` skips PRs that don't touch its files, and a skipped required check blocks the merge.
 
 Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE` (demo VPN).
 Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.

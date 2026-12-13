@@ -61,4 +61,10 @@ onFlowStart:
 - inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
 - tapOn:
     id: ${output.id.loginSubmit}
-- then wait for a signed-in marker on the next screen
+# 6. Signed in: the password page goes away (credentials accepted).
+#    TODO: replace with a positive marker from the first screen after login (record its IDs).
+- extendedWaitUntil:
+    notVisible:
+      id: ${output.id.passwordField}
+    timeout: 20000
+- takeScreenshot: reports/screenshots/${SHOT}/4-after-login

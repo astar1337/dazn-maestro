@@ -15,9 +15,15 @@ appId: ${APP_ID}
       text: ${PRODUCT}
     direction: DOWN
     timeout: 20000
+    centerElement: true
+# Only the product IMAGE opens the detail page (ProductsAdapter: productIV has the click
+# listener; title and price don't). Tap the image inside the item that holds this title.
 - tapOn:
-    id: ${output.id.productTitle}
-    text: ${PRODUCT}
+    id: ${output.id.productImage}
+    childOf:
+      containsChild:
+        id: ${output.id.productTitle}
+        text: ${PRODUCT}
 # Page title (top of the detail page) is set to the product name
 - extendedWaitUntil:
     visible:

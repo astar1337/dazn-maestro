@@ -194,6 +194,21 @@ jobs:
           ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" \
             --device "$SERIAL" ${FLOW:+--flow "$FLOW"}
 
+      - name: Diagnose the phone (only when the run failed)
+        if: failure() && env.SERIAL != ''
+        # Phone-side view of a failed Maestro start-up. Narrow filters: only automation-related lines.
+        run: |
+          d() { adb -s "$SERIAL" shell "$@" 2>&1 | tr -d '\r'; }
+          echo "== Android $(d getprop ro.build.version.release), SDK $(d getprop ro.build.version.sdk)"
+          echo "== Maestro / test packages installed";  d pm list packages | grep -iE "maestro|orchestrator|test\.services" || echo "(none)"
+          echo "== Instrumentations";                   d pm list instrumentation || true
+          echo "== Automation-related processes";       d ps -A | grep -iE "maestro|uiautomator|instrument|orchestrator|droidrun|devicekit|mobilecli|app_process" || echo "(none)"
+          echo "== Listening ports 7001/7002 (Maestro driver) on the phone"
+          d "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null" | awk 'NR>1 && $4=="0A" {print $2}' | grep -iE ":1B59|:1B5A" || echo "(nothing on 7001/7002)"
+          echo "== adb forwards (runner)";             adb forward --list || true
+          echo "== Phone log: driver start-up (last 600 lines, filtered)"
+          adb -s "$SERIAL" logcat -d -t 600 2>&1 | grep -iE "maestro|UiAutomation|Instrumentation|instrument" | tail -80 || true
+
       - name: Results table + Allure results
         if: always()
         run: |

@@ -13,11 +13,13 @@ onFlowStart:
 # which are the same in every language; only the landing "Log in" button needs its text,
 # because Explore and Log in share the LpButton ID.
 
-# 1. Fresh start: no saved session, notification prompt denied up front
+# 1. Fresh start: no saved session; notification permission "unset" (fresh-install state),
+#    so the app asks after login and the flow can check that dialog.
+#    (Not "deny": on Android 13+ that only revokes, and the app may still ask.)
 - launchApp:
     clearState: true
     permissions:
-      notifications: deny
+      notifications: unset
 
 # 2. Landing page: tap "Log in"
 - extendedWaitUntil:
@@ -61,10 +63,25 @@ onFlowStart:
 - inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
 - tapOn:
     id: ${output.id.loginSubmit}
-# 6. Signed in: the password page goes away (credentials accepted).
-#    TODO: replace with a positive marker from the first screen after login (record its IDs).
+# 6. Signed in: the password page goes away (credentials accepted)
 - extendedWaitUntil:
     notVisible:
       id: ${output.id.passwordField}
     timeout: 20000
-- takeScreenshot: reports/screenshots/${SHOT}/4-after-login
+
+# 7. Android asks for notification permission after login: check the dialog, then Allow
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.permissionAllow}
+    timeout: 15000
+- assertVisible:
+    id: ${output.id.permissionDeny}
+- takeScreenshot: reports/screenshots/${SHOT}/4-notification-prompt
+- tapOn:
+    id: ${output.id.permissionAllow}
+- assertNotVisible:
+    id: ${output.id.permissionAllow}
+
+# 8. Home: header and footer are there, Home tab selected
+- runFlow: ../../subflows/assert_home.yaml
+- takeScreenshot: reports/screenshots/${SHOT}/5-home

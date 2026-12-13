@@ -1,0 +1,7 @@
+# Android Back, then check we are on Profile & Settings again.
+appId: ${APP_ID}
+---
+- back
+- extendedWaitUntil:
+    visible: ${output.sel.profileTitle}
+    timeout: 10000

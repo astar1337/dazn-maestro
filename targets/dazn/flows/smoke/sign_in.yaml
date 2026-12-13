@@ -9,9 +9,9 @@ env:
 onFlowStart:
   - runFlow: ../../subflows/bootstrap.yaml
 ---
-# Screens and IDs recorded on the real app (Galaxy S25, 13 Dec 2026). Steps use resource IDs,
-# which are the same in every language; only the landing "Log in" button needs its text,
-# because Explore and Log in share the LpButton ID.
+# The real login test: clear data, log in from scratch, then the notification dialog MUST
+# appear (fresh install) and home must load. Login steps live in subflows/login.yaml.
+# Other tests start with subflows/ensure_signed_in.yaml instead (reuses the session).
 
 # 1. Fresh start: no saved session; notification permission "unset" (fresh-install state),
 #    so the app asks after login and the flow can check that dialog.
@@ -21,53 +21,8 @@ onFlowStart:
     permissions:
       notifications: unset
 
-# 2. Landing page: tap "Log in"
-- extendedWaitUntil:
-    visible:
-      id: ${output.id.landingButtonText}
-      text: ${output.sel.landingLogin}
-    timeout: 20000
-- takeScreenshot: reports/screenshots/${SHOT}/1-landing
-- tapOn:
-    id: ${output.id.landingButton}
-    containsChild:
-      text: ${output.sel.landingLogin}
-
-# 3. "Log in or sign up": enter the email, then "Get started"
-- extendedWaitUntil:
-    visible:
-      id: ${output.id.emailField}
-    timeout: 15000
-- tapOn:
-    id: ${output.id.emailField}
-- inputText: ${output.cfg.email}
-- takeScreenshot: reports/screenshots/${SHOT}/2-email-entered
-- tapOn:
-    id: ${output.id.emailSubmit}
-
-# 4. "Welcome back!": password page for that email
-- extendedWaitUntil:
-    visible:
-      id: ${output.id.passwordField}
-    timeout: 15000
-- assertVisible:
-    text: ${output.cfg.email}          # the page repeats the email it is logging in
-- assertVisible:
-    id: ${output.id.loginSubmit}
-    enabled: false                     # "Log in" stays disabled until a password is typed
-- takeScreenshot: reports/screenshots/${SHOT}/3-password-page
-
-#5. password step filled with secret
-- tapOn:
-    id: ${output.id.passwordField}
-- inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
-- tapOn:
-    id: ${output.id.loginSubmit}
-# 6. Signed in: the password page goes away (credentials accepted)
-- extendedWaitUntil:
-    notVisible:
-      id: ${output.id.passwordField}
-    timeout: 20000
+# 2–6. Landing -> email -> password -> submitted (shared with ensure_signed_in.yaml)
+- runFlow: ../../subflows/login.yaml
 
 # 7. Android asks for notification permission after login: check the dialog, then Allow
 - extendedWaitUntil:

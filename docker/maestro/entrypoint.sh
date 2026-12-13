@@ -24,6 +24,21 @@ boot_wait() {
 boot_wait
 echo "✅ emulator booted"
 
+# The same emulator usually shows up twice: adb auto-discovers it on the shared localhost
+# ports as emulator-5554, and we also connected it as localhost:5555. Maestro does not
+# accept the localhost:5555 entry ("requested, but it is not connected"), so prefer the
+# emulator-* serial and drop the duplicate connection.
+echo "adb devices:"; adb devices -l | sed 's/^/  /'
+EMU_SERIAL="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')"
+DEVICE_ARGS=()
+if [[ -n "$EMU_SERIAL" ]]; then
+  adb disconnect "$SERIAL" >/dev/null 2>&1 || true
+  SERIAL="$EMU_SERIAL"
+  DEVICE_ARGS=(--device "$SERIAL")
+fi
+# Without an emulator-* entry, let Maestro pick the single connected device itself
+echo "📱 using device $SERIAL ${DEVICE_ARGS[*]:+(passed to Maestro)}"
+
 # Locale: de_DE -> de-DE. Needs a rootable (google_apis) image. Skipped when already right.
 WANT_LOCALE="${LOCALE//_/-}"
 CUR_LOCALE="$(adb -s "$SERIAL" shell getprop persist.sys.locale | tr -d '\r')"
@@ -51,4 +66,4 @@ else
 fi
 
 exec ./run.sh --target "$TARGET" --platform android --region "$REGION" \
-  --tags "${TAGS:-smoke}" --device "$SERIAL" ${FLOW:+--flow "$FLOW"}
+  --tags "${TAGS:-smoke}" ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} ${FLOW:+--flow "$FLOW"}

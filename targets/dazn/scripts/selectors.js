@@ -44,3 +44,11 @@ var ids = {
   ios: {}
 };
 output.id = ids[platform] || {};
+
+// Fail at bootstrap, naming the key, instead of a 20s timeout looking for text "undefined"
+for (var key in output.sel) {
+  if (output.sel[key] === undefined) {
+    throw new Error('Missing string "' + key + '" for locale ' + output.cfg.locale +
+      ': add it to that block in targets/dazn/scripts/strings.js');
+  }
+}

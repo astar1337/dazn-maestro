@@ -5,6 +5,8 @@
 #   tools/pick_device.sh                    # uses $DEVICE_SERIAL if set
 #   tools/pick_device.sh R3CY20S5QWN        # explicit serial
 #   APP_ID=com.dazn tools/pick_device.sh    # also checks the app is installed
+#   tools/pick_device.sh 100.82.85.33:5555  # network adb (Tailscale); connect first with adb connect
+#   EXPECT_HW_SERIAL=R3CY20S5QWN ...        # also checks it is THAT phone (ro.serialno)
 #
 # Rules: the preferred serial must be connected and authorised. With no preference,
 # exactly one physical (non-emulator) device must be connected.
@@ -27,7 +29,11 @@ if [[ -n "$WANT" ]]; then
     device)       SERIAL="$WANT" ;;
     unauthorized) fail "$WANT is connected but unauthorised: unlock the phone and accept the USB debugging prompt" ;;
     offline)      fail "$WANT is offline: reconnect the cable or run 'adb kill-server && adb start-server'" ;;
-    "")           fail "$WANT is not connected. Plug in the phone (data cable, USB debugging on)" ;;
+    "")           if [[ "$WANT" == *:* ]]; then
+                    fail "$WANT is not connected over the network. Check: Tailscale connected on the phone, 'adb tcpip 5555' still active (it resets on reboot), phone awake on Wi-Fi"
+                  else
+                    fail "$WANT is not connected. Plug in the phone (data cable, USB debugging on)"
+                  fi ;;
     *)            fail "$WANT is in state '$(state_of "$WANT")'" ;;
   esac
 else
@@ -35,6 +41,12 @@ else
   COUNT="$(printf '%s\n' "$PHYSICAL" | awk 'NF' | wc -l | tr -d ' ')"
   [[ "$COUNT" -eq 1 ]] || fail "expected exactly one physical device, found $COUNT. Set DEVICE_SERIAL to choose one"
   SERIAL="$PHYSICAL"
+fi
+
+# Network serials (ip:port) say nothing about which phone it is: check the hardware serial
+if [[ -n "${EXPECT_HW_SERIAL:-}" ]]; then
+  HW="$(adb -s "$SERIAL" shell getprop ro.serialno 2>/dev/null | tr -d '\r')"
+  [[ "$HW" == "$EXPECT_HW_SERIAL" ]] || fail "$SERIAL is device '$HW', expected $EXPECT_HW_SERIAL. Wrong IP in PHONE_TS_IP?"
 fi
 
 # Wake the screen; warn (not fail) if the lock screen is showing, since that check varies by vendor

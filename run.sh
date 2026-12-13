@@ -4,6 +4,7 @@
 #   ./run.sh --target demo --platform android --region de --tags smoke,regression
 #   ./run.sh --target dazn --region pl --flow targets/dazn/flows/smoke/sign_in.yaml
 #   ./run.sh --target demo --region de --device emulator-5554
+#   (no --device: uses DEVICE_SERIAL from the env file, checked by tools/pick_device.sh)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,7 +23,7 @@ while [[ $# -gt 0 ]]; do
     --tags)     TAGS="$2";     shift 2 ;;
     --device)   DEVICE="$2";   shift 2 ;;
     --flow)     FLOW="$2";     shift 2 ;;
-    -h|--help)  sed -n '2,7p' "$0"; exit 0 ;;
+    -h|--help)  sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -40,6 +41,11 @@ case "$PLATFORM" in
   *) echo "--platform must be android or ios" >&2; exit 2 ;;
 esac
 [[ -n "$APP_ID" ]] || { echo "No app id for $PLATFORM in $ENV_FILE" >&2; exit 2; }
+
+# No --device given: use DEVICE_SERIAL (env file or shell) via the same checks CI uses
+if [[ -z "$DEVICE" && -n "${DEVICE_SERIAL:-}" && "$PLATFORM" == android ]]; then
+  DEVICE="$(APP_ID="$APP_ID" tools/pick_device.sh "$DEVICE_SERIAL")" || exit 2
+fi
 
 # Pixel checks are opt-in: only run when explicitly tagged
 [[ ",$TAGS," == *",pixels,"* ]] || EXCLUDE="$EXCLUDE,pixels"

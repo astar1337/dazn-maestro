@@ -128,17 +128,36 @@ jobs:
     # Self-hosted runners must only be used on a PRIVATE repo.
     runs-on: [self-hosted, macOS]
     timeout-minutes: 45
+    env:
+      # Preferred phone. Override without editing this file: repo Settings -> Variables -> DAZN_DEVICE_SERIAL
+      DEVICE_SERIAL: ${{ vars.DAZN_DEVICE_SERIAL || 'R3CY20S5QWN' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Tools on PATH
+        # The runner service doesn't load your shell profile, so add Maestro and adb explicitly
+        run: |
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "$HOME/Library/Android/sdk/platform-tools" >> "$GITHUB_PATH"
+          [[ -d /opt/homebrew/bin ]] && echo "/opt/homebrew/bin" >> "$GITHUB_PATH" || true
+
       - name: Build env file
         run: tools/write_env.sh "dazn-${DAZN_REGION}"
         env:
           TEST_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_EMAIL }}
           TEST_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_PASSWORD }}
+
+      - name: Pick and check the phone
+        run: |
+          set -a; source "env/dazn-${DAZN_REGION}.env"; set +a
+          SERIAL="$(APP_ID="$ANDROID_APP_ID" tools/pick_device.sh "$DEVICE_SERIAL")"
+          echo "SERIAL=$SERIAL" >> "$GITHUB_ENV"
+
       - name: Run on the connected phone
         run: |
           [[ "$FLOW" == targets/dazn/* ]] || FLOW=""
-          ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" ${FLOW:+--flow "$FLOW"}
+          ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" \
+            --device "$SERIAL" ${FLOW:+--flow "$FLOW"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

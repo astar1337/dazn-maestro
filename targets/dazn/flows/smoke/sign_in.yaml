@@ -55,10 +55,10 @@ onFlowStart:
     enabled: false                     # "Log in" stays disabled until a password is typed
 - takeScreenshot: reports/screenshots/${SHOT}/3-password-page
 
-# 5. TODO (Adam): password step, e.g.
-# - tapOn:
-#     id: ${output.id.passwordField}
-# - inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
-# - tapOn:
-#     id: ${output.id.loginSubmit}
-# - then wait for a signed-in marker on the next screen
+#5. password step filled with secret
+- tapOn:
+    id: ${output.id.passwordField}
+- inputText: ${output.cfg.password}  # from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI)
+- tapOn:
+    id: ${output.id.loginSubmit}
+- then wait for a signed-in marker on the next screen

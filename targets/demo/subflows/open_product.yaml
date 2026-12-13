@@ -1,4 +1,7 @@
 # From the catalog, open the product named PRODUCT (regex) and wait for its detail page.
+# Leaves the page scrolled to the top. The detail page is a ScrollView with a large image,
+# so price and the add-to-cart row can be below the fold: use scroll_to_add_to_cart.yaml
+# (or scrollUntilVisible) before touching them.
 # Usage:
 # - runFlow:
 #     file: ../../subflows/open_product.yaml
@@ -15,8 +18,10 @@ appId: ${APP_ID}
 - tapOn:
     id: ${output.id.productTitle}
     text: ${PRODUCT}
+# Page title (top of the detail page) is set to the product name
 - extendedWaitUntil:
     visible:
-      id: ${output.id.addToCart}
+      id: ${output.id.productsTitle}
+      text: ${PRODUCT}
     timeout: 10000
 - takeScreenshot: reports/screenshots/${SHOT}/product-detail

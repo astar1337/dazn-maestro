@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: "Demo smoke: valid login returns to catalog, signed in"
+tags:
+  - smoke
+  - login
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/login.yaml
+# Outcome 1: back on the catalog
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.productsTitle}
+      text: ${output.sel.productsTitle}
+    timeout: 15000
+# Outcome 2: the session is really signed in: the menu now offers "Log Out"
+- tapOn:
+    id: ${output.id.menu}
+- assertVisible: ${output.sel.logoutMenuItem}
+- assertNotVisible: ${output.sel.loginMenuItem}

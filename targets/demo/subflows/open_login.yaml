@@ -1,0 +1,10 @@
+# Catalog -> menu -> "Log In" -> login form is showing.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${output.id.menu}
+- tapOn: ${output.sel.loginMenuItem}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.loginButton}
+    timeout: 10000

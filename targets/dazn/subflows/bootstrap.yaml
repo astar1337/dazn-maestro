@@ -1,7 +1,9 @@
+# DAZN bootstrap: runs in every DAZN flow's onFlowStart.
+# Shared config.js -> this target's strings.js + selectors.js.
 appId: ${APP_ID}
 ---
 - runScript:
-    file: ../scripts/config.js
+    file: ../../../scripts/config.js
     env:
       REGION: ${REGION}
       COUNTRY_CODE: ${COUNTRY_CODE}
@@ -9,8 +11,8 @@ appId: ${APP_ID}
       REGION_GATE: ${REGION_GATE}
       GEO_URL: ${GEO_URL}
       GEO_FIELD: ${GEO_FIELD}
-      DAZN_EMAIL: ${DAZN_EMAIL}
-      DAZN_PASSWORD: ${DAZN_PASSWORD}
+      TEST_EMAIL: ${TEST_EMAIL}
+      TEST_PASSWORD: ${TEST_PASSWORD}
       API_BASE: ${API_BASE}
       AUTH_PATH: ${AUTH_PATH}
       TOKEN_FIELD: ${TOKEN_FIELD}
@@ -20,3 +22,9 @@ appId: ${APP_ID}
       RAIL_TITLE_FIELD: ${RAIL_TITLE_FIELD}
 - runScript: ../scripts/strings.js
 - runScript: ../scripts/selectors.js
+# Region gate is off for DAZN for now: the device run happens on a phone in PL.
+# To enable it, add:
+# - runFlow:
+#     when:
+#       true: ${output.cfg.regionGate}
+#     file: ../../../subflows/assert_region.yaml

@@ -1,0 +1,15 @@
+# Open the login form and submit TEST_EMAIL / TEST_PASSWORD.
+# Callers can override the user with runFlow env (see regression/login_locked_out.yaml).
+# Asserting the outcome is the caller's job: success and lockout end on different screens.
+appId: ${APP_ID}
+---
+- runFlow: open_login.yaml
+- tapOn:
+    id: ${output.id.username}
+- inputText: ${TEST_EMAIL}
+- tapOn:
+    id: ${output.id.password}
+- inputText: ${TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: ${output.id.loginButton}

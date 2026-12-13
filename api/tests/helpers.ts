@@ -26,7 +26,7 @@ export function expectSchema(name: string, data: unknown) {
 /** API login. ADAPT the body to the captured request (same as scripts/api/auth.js). */
 export async function login(request: APIRequestContext): Promise<string> {
   const res = await request.post(env('AUTH_PATH'), {
-    data: { email: env('DAZN_EMAIL'), password: env('DAZN_PASSWORD') },
+    data: { email: env('TEST_EMAIL'), password: env('TEST_PASSWORD') },
   });
   expect(res.status(), 'login status').toBe(200);
   const token = getPath(await res.json(), env('TOKEN_FIELD'));

@@ -1,0 +1,7 @@
+# Demo target workspace (Sauce Labs My Demo App). Run: ./run.sh --target demo --region de
+flows:
+  - "smoke/*"
+  - "regression/*"
+
+excludeTags:
+  - flaky

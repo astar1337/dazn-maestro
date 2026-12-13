@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
-# CI only: env/<region>.env = committed template + credentials from GitHub secrets.
+# CI: env/<target>-<region>.env = committed template, with credentials taken from the
+# environment when provided (GitHub secrets). Templates that already hold public test
+# users (demo) need no secrets.
+#   TEST_EMAIL=... TEST_PASSWORD=... tools/write_env.sh dazn-pl
+#   tools/write_env.sh demo-de
 set -euo pipefail
-REGION="${1:?usage: write_env.sh <region>}"
-SRC="env/${REGION}.env.example"
-DST="env/${REGION}.env"
+NAME="${1:?usage: write_env.sh <target>-<region>   e.g. dazn-pl, demo-de}"
+SRC="env/${NAME}.env.example"
+DST="env/${NAME}.env"
 [[ -f "$SRC" ]] || { echo "Missing $SRC (template must be committed)" >&2; exit 1; }
-: "${DAZN_EMAIL:?secret DAZN_EMAIL_${REGION^^} is not set}"
-: "${DAZN_PASSWORD:?secret DAZN_PASSWORD_${REGION^^} is not set}"
 
-grep -vE '^(DAZN_EMAIL|DAZN_PASSWORD)=' "$SRC" > "$DST"
-printf "DAZN_EMAIL='%s'\nDAZN_PASSWORD='%s'\n" "$DAZN_EMAIL" "$DAZN_PASSWORD" >> "$DST"
-echo "Built $DST from template + secrets"
+cp "$SRC" "$DST"
+if [[ -n "${TEST_EMAIL:-}" || -n "${TEST_PASSWORD:-}" ]]; then
+  grep -vE '^(TEST_EMAIL|TEST_PASSWORD)=' "$SRC" > "$DST"
+  printf "TEST_EMAIL='%s'\nTEST_PASSWORD='%s'\n" "${TEST_EMAIL:-}" "${TEST_PASSWORD:-}" >> "$DST"
+fi
+
+# Fail here, clearly, rather than at the login step on a device
+set -a; source "$DST"; set +a
+[[ -n "${TEST_EMAIL:-}" ]]    || { echo "::error::$NAME: TEST_EMAIL is empty (set the secret or the template)" >&2; exit 1; }
+[[ -n "${TEST_PASSWORD:-}" ]] || { echo "::error::$NAME: TEST_PASSWORD is empty (set the secret or the template)" >&2; exit 1; }
+echo "Built $DST"

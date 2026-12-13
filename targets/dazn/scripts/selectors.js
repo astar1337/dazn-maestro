@@ -38,8 +38,22 @@ output.sel = {
 
 var ids = {
   android: {
+    // Landing page (recorded on Galaxy S25 / Android 17, 13 Dec 2026)
     landingButton: 'LpButton',        // shared by Explore + Log in; ALWAYS pair with text
-    browseSignIn: 'toolbar_sign_in'   // sign-in in the toolbar of the Explore/browse page
+    landingButtonText: 'LpButtonText',// the label inside each LpButton ("Explore" / "Log in")
+    browseSignIn: 'toolbar_sign_in',  // sign-in in the toolbar of the Explore/browse page
+
+    // Login step 1: "Log in or sign up" (email)
+    emailField: 'EmailAddressField',
+    emailSubmit: 'GetStartedButton',  // "Get started"
+
+    // Login step 2: "Welcome back!" (password)
+    loginHeader: 'HeaderTitle',       // "Log in to DAZN"
+    editEmail: 'EditEmailAddressIcon',
+    passwordField: 'PasswordField',
+    passwordToggle: 'iconPasswordVisibility',
+    loginSubmit: 'LoginButtonInWelcomeBack', // "Log in", disabled until a password is typed
+    forgotPassword: 'ForgotPasswordButton'
   },
   ios: {}
 };

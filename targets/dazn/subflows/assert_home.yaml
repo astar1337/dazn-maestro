@@ -1,0 +1,30 @@
+# Signed-in home screen: header and footer (bottom navigation) are visible, Home tab selected.
+# IDs only, so it works in every app language. Reusable after login, deep links, app restarts.
+# Recorded on the Galaxy S25, 13 Dec 2026.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.footerNav}
+    timeout: 20000
+
+# Header: app bar with search and the profile avatar
+- assertVisible:
+    id: ${output.id.homeHeader}
+- assertVisible:
+    id: ${output.id.headerSearch}
+- assertVisible:
+    id: ${output.id.headerProfile}
+- assertVisible:
+    id: ${output.id.headerAvatar}
+
+# Footer: the four tabs, Home selected
+- assertVisible:
+    id: ${output.id.tabHome}
+    selected: true
+- assertVisible:
+    id: ${output.id.tabScores}
+- assertVisible:
+    id: ${output.id.tabForYou}
+- assertVisible:
+    id: ${output.id.tabSchedule}

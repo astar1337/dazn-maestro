@@ -53,7 +53,25 @@ var ids = {
     passwordField: 'PasswordField',
     passwordToggle: 'iconPasswordVisibility',
     loginSubmit: 'LoginButtonInWelcomeBack', // "Log in", disabled until a password is typed
-    forgotPassword: 'ForgotPasswordButton'
+    forgotPassword: 'ForgotPasswordButton',
+
+    // Android notification permission dialog (system UI, same IDs in every language)
+    permissionAllow: 'com.android.permissioncontroller:id/permission_allow_button',
+    permissionDeny: 'com.android.permissioncontroller:id/permission_deny_button',
+
+    // Home: header (recorded 13 Dec 2026). Classic views, so full resource ids
+    homeHeader: 'com.dazn:id/home_toolbar_app_bar',
+    headerSearch: 'com.dazn:id/search_wrapper',
+    headerProfile: 'com.dazn:id/toolbar_user_profile',
+    headerAvatar: 'com.dazn:id/user_profile_avatar',
+    // (the Cast button has no id and only shows when a Cast device is on the network: not asserted)
+
+    // Home: footer / bottom navigation
+    footerNav: 'com.dazn:id/bottom_navigation_app_bar',
+    tabHome: 'com.dazn:id/bottom_nav_home',
+    tabScores: 'com.dazn:id/bottom_nav_stats_scores',
+    tabForYou: 'com.dazn:id/bottom_nav_for_you',
+    tabSchedule: 'com.dazn:id/bottom_nav_schedule'
   },
   ios: {}
 };

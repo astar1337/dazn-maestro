@@ -15,6 +15,7 @@ onFlowStart:
     file: ../../subflows/open_product.yaml
     env:
       PRODUCT: ${output.sel.backpack}
+- runFlow: ../../subflows/scroll_to_add_to_cart.yaml
 - tapOn:
     id: ${output.id.addToCart}
     text: ${output.sel.addToCart}

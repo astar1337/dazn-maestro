@@ -9,6 +9,38 @@
 
 var STRINGS = {
   en: {
+    // Profile & Settings (recorded on the app, 13 Dec 2026; app language English).
+    // These screens are Compose without test tags, so rows can only be matched by text.
+    profileTitle: 'Profile & Settings',
+    profileEdit: 'Edit',
+    profileMyFavorite: 'My favorite',
+    profileFollowing: 'Following',
+    profileReminders: 'My reminders',
+    profileDownloads: 'Downloads',
+    profileMyAccount: 'My account',
+    profileSettings: 'Settings',
+    profileHelp: 'Help & info',
+    profileHomeCountry: 'Home country',
+    profileCurrentLocation: 'Current location',
+    profileLanguage: 'Language',
+    profileLogout: 'Log out',
+    profileAppVersion: 'DAZN™ for Android v .*',
+    downloadsTitle: 'DOWNLOADS',
+    settingsDownloadQuality: 'Download Quality',
+    downloadQualityTitle: 'DOWNLOAD QUALITY',
+    settingsAccountSettings: 'Account settings',
+    settingsDeleteAccount: 'Delete Account',
+    settingsCookies: 'Privacy cookie preferences',
+    helpHelp: 'Help',
+    helpTerms: 'Terms & conditions',
+    helpPrivacy: 'Privacy policy and cookie notice',
+    helpLicences: 'Software licences',
+    contentCountryTitle: 'Content Country',
+    languageTitle: 'Change Language',
+    editProfileTitle: 'Edit my profile',
+    editTeamTitle: 'Edit my team',
+    sheetClose: 'Close',               // content description of the X on bottom sheets
+
     consentAccept: 'Accept( All| all)?( Cookies| cookies)?|I Accept|Agree',
     signInEntry: '(?i)sign in|log in',
     emailField: '(?i)email( address)?',
@@ -74,4 +106,10 @@ var lang = String(output.cfg.locale).split(/[_-]/)[0].toLowerCase();
 if (!STRINGS[lang]) {
   throw new Error('No strings for locale "' + output.cfg.locale + '". Add a "' + lang + '" block to scripts/strings.js');
 }
-output.str = STRINGS[lang];
+// Keys a language block doesn't define fall back to English. The DAZN app language is set per
+// account (the test account is English in every region), so English copy is usually right;
+// add a key to a language block once you have verified it on a device in that language.
+var merged = {};
+for (var k in STRINGS.en) merged[k] = STRINGS.en[k];
+for (var k2 in STRINGS[lang]) merged[k2] = STRINGS[lang][k2];
+output.str = merged;

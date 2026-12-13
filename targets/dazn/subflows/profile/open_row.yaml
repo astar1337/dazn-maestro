@@ -1,0 +1,12 @@
+# On Profile & Settings: scroll to a row by its label and open it.
+#   env ROW: label regex, e.g. ${output.sel.profileDownloads}
+# The list keeps its scroll position after Back, and the tour goes top to bottom, so scroll DOWN.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      text: ${ROW}
+    direction: DOWN
+    timeout: 15000
+    centerElement: true
+- tapOn: ${ROW}

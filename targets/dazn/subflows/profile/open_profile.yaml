@@ -1,0 +1,10 @@
+# From home: open Profile & Settings with the avatar in the header.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${output.id.headerProfile}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.profileCard}
+    timeout: 15000
+- assertVisible: ${output.sel.profileTitle}

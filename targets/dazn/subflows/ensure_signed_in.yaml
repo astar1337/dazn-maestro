@@ -1,0 +1,30 @@
+# Start any test signed in, as fast as possible:
+#   - relaunch the app WITHOUT clearing data (launchApp stops it first, so it opens on home)
+#   - already signed in (home footer shows)  -> carry on
+#   - landing page instead                   -> log in, allow notifications if Android asks
+#   - always ends with the home header/footer checks
+# The real login test is sign_in.yaml (clears data and logs in from scratch).
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.footerNav}
+    timeout: 15000
+    optional: true             # not signed in -> the landing page shows instead
+- runFlow:
+    when:
+      notVisible:
+        id: ${output.id.footerNav}
+    commands:
+      - runFlow: login.yaml
+      # A re-login may or may not bring the notification dialog (depends on what was granted)
+      - extendedWaitUntil:
+          visible:
+            id: ${output.id.permissionAllow}
+          timeout: 10000
+          optional: true
+      - tapOn:
+          id: ${output.id.permissionAllow}
+          optional: true
+- runFlow: assert_home.yaml

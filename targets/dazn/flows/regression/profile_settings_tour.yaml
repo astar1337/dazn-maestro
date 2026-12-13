@@ -1,0 +1,185 @@
+appId: ${APP_ID}
+name: "Regression: Profile & Settings tour (open each option, check its page, screenshot, back)"
+tags:
+  - regression
+  - profile
+env:
+  SHOT: profile-tour
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+# Every option on Profile & Settings, recorded on the app (Galaxy S25, 13 Dec 2026).
+# For each: open it, check the RIGHT page opened (by id where the page has one, else its title),
+# screenshot, go back, check we are on Profile & Settings again.
+#
+# Never tapped (they change the account or leave the app), only checked as visible:
+#   Log out, Delete Account, cookie Accept/Essential/Confirm, Choose a different team / Remove,
+#   "GO TO MY ACCOUNT" (opens the browser), any language/country/quality choice.
+# Not screenshotted: Edit my profile (shows the real name and email; reports are public).
+# Account data (team names, reminder counts) is never asserted: it changes.
+
+- runFlow: ../../subflows/ensure_signed_in.yaml
+- runFlow: ../../subflows/profile/open_profile.yaml
+- takeScreenshot: reports/screenshots/${SHOT}/00-profile
+
+# --- Edit (top right) -> "Edit my profile": items by id, NO screenshot (personal data) ---------
+# "Edit" is also the avatar's accessibility label inside the card: take the one above the card.
+- tapOn:
+    text: ${output.sel.profileEdit}
+    above:
+      id: ${output.id.profileCard}
+- extendedWaitUntil:
+    visible: ${output.sel.editProfileTitle}
+    timeout: 10000
+- assertVisible: { id: "${output.id.profileName}" }
+- assertVisible: { id: "${output.id.profileEmail}" }
+- assertVisible: { id: "${output.id.profileAge}" }
+- assertVisible: { id: "${output.id.profileGender}" }
+- scrollUntilVisible: { element: { id: "${output.id.profilePhone}" }, direction: DOWN, timeout: 10000 }
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- My favorite -> "Edit my team" sheet. Close with its X: Back here closes Profile too -----
+- tapOn: ${output.sel.profileMyFavorite}
+- extendedWaitUntil:
+    visible: ${output.sel.editTeamTitle}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/01-my-favorite-edit-team
+- tapOn: ${output.sel.sheetClose}
+- extendedWaitUntil:
+    visible: ${output.sel.profileTitle}
+    timeout: 10000
+
+# --- Following -----------------------------------------------------------------------------
+- tapOn: ${output.sel.profileFollowing}
+- extendedWaitUntil:
+    visible: { id: "${output.id.followingToolbar}" }
+    timeout: 10000
+- assertVisible: { id: "${output.id.followingAddMore}" }
+- takeScreenshot: reports/screenshots/${SHOT}/02-following
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- My reminders -> "Event Reminders" ------------------------------------------------------
+# (Seen once: the empty state "No events" shows before the list loads. Only the page is checked.)
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileReminders}" } }
+- extendedWaitUntil:
+    visible: { id: "${output.id.remindersToolbar}" }
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/03-my-reminders
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- Downloads ------------------------------------------------------------------------------
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileDownloads}" } }
+- extendedWaitUntil:
+    visible: ${output.sel.downloadsTitle}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/04-downloads
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- My account -> "continue on a web browser" (button checked, not tapped: opens the browser)
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileMyAccount}" } }
+- extendedWaitUntil:
+    visible: { id: "${output.id.myAccountRoot}" }
+    timeout: 10000
+- assertVisible: { id: "${output.id.myAccountWebButton}" }
+- takeScreenshot: reports/screenshots/${SHOT}/05-my-account
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- Help & info -> sub-list, each page, back ------------------------------------------------
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileHelp}" } }
+- extendedWaitUntil:
+    visible: ${output.sel.helpLicences}          # only on the Help & info sub-list
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/06-help-info
+
+- tapOn: ${output.sel.helpHelp}
+- extendedWaitUntil:
+    visible: { id: "${output.id.helpWebView}" }
+    timeout: 10000
+- assertVisible: { id: "${output.id.helpTitle}", text: "${output.sel.helpHelp}" }
+- takeScreenshot: reports/screenshots/${SHOT}/06a-help
+- back
+- extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
+
+# Terms and Privacy open a web page whose title repeats the row label: wait for the list to go
+- tapOn: ${output.sel.helpTerms}
+- extendedWaitUntil: { notVisible: "${output.sel.helpLicences}", timeout: 10000 }
+- assertVisible: ${output.sel.helpTerms}
+- takeScreenshot: reports/screenshots/${SHOT}/06b-terms
+- back
+- extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
+
+- tapOn: ${output.sel.helpPrivacy}
+- extendedWaitUntil: { notVisible: "${output.sel.helpLicences}", timeout: 10000 }
+- assertVisible: ${output.sel.helpPrivacy}
+- takeScreenshot: reports/screenshots/${SHOT}/06c-privacy
+- back
+- extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
+
+- tapOn: ${output.sel.helpLicences}
+- extendedWaitUntil:
+    visible: { id: "${output.id.licencesWebView}" }
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/06d-software-licences
+- back
+- extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- Settings -> page, Download Quality, Account settings (cookies at the very end) ---------
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileSettings}" } }
+- extendedWaitUntil:
+    visible: { id: "${output.id.settingsToolbar}" }
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/07-settings
+
+- tapOn: ${output.sel.settingsDownloadQuality}
+- extendedWaitUntil: { visible: "${output.sel.downloadQualityTitle}", timeout: 10000 }
+- takeScreenshot: reports/screenshots/${SHOT}/07a-download-quality
+- back
+- extendedWaitUntil: { visible: "${output.sel.settingsDownloadQuality}", timeout: 10000 }
+
+- scrollUntilVisible: { element: { text: "${output.sel.settingsAccountSettings}" }, direction: DOWN, timeout: 10000 }
+- tapOn: ${output.sel.settingsAccountSettings}
+- extendedWaitUntil:
+    visible: { id: "${output.id.settingsItemHeader}", text: "${output.sel.settingsDeleteAccount}" }
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/07b-account-settings   # Delete Account: visible, never tapped
+- back
+- extendedWaitUntil: { visible: "${output.sel.settingsAccountSettings}", timeout: 10000 }
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- Home country (not tappable), Current location, Language --------------------------------
+- scrollUntilVisible: { element: { text: "${output.sel.profileHomeCountry}" }, direction: DOWN, timeout: 10000 }
+
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileCurrentLocation}" } }
+- extendedWaitUntil: { visible: "${output.sel.contentCountryTitle}", timeout: 10000 }
+- takeScreenshot: reports/screenshots/${SHOT}/08-current-location
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileLanguage}" } }
+- extendedWaitUntil: { visible: "${output.sel.languageTitle}", timeout: 10000 }
+- takeScreenshot: reports/screenshots/${SHOT}/09-language
+- runFlow: ../../subflows/profile/back_to_profile.yaml
+
+# --- Log out (never tapped) and the app version ----------------------------------------------
+- scrollUntilVisible: { element: { text: "${output.sel.profileLogout}" }, direction: DOWN, timeout: 10000 }
+- assertVisible: ${output.sel.profileAppVersion}
+- takeScreenshot: reports/screenshots/${SHOT}/10-bottom
+
+# --- LAST: Settings -> Privacy cookie preferences ---------------------------------------------
+# The cookie sheet can't be dismissed (no X, Back and swipe do nothing): the only ways out are a
+# consent choice or restarting the app. Check it, then restart (data kept) without choosing.
+- runFlow: { file: ../../subflows/profile/open_row.yaml, env: { ROW: "${output.sel.profileSettings}" } }
+- extendedWaitUntil:
+    visible: { id: "${output.id.settingsToolbar}" }
+    timeout: 10000
+- scrollUntilVisible: { element: { text: "${output.sel.settingsCookies}" }, direction: DOWN, timeout: 10000 }
+- tapOn: ${output.sel.settingsCookies}
+- extendedWaitUntil:
+    visible: { id: "${output.id.cookieSheet}" }
+    timeout: 10000
+- assertVisible: { id: "${output.id.cookieAccept}" }
+- assertVisible: { id: "${output.id.cookieEssential}" }
+- assertVisible: { id: "${output.id.cookieConfirm}" }
+- takeScreenshot: reports/screenshots/${SHOT}/11-cookie-preferences
+- launchApp                       # stops and restarts the app, keeping data: leaves the sheet
+- runFlow: ../../subflows/assert_home.yaml

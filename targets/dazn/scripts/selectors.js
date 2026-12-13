@@ -32,6 +32,36 @@ output.sel = {
   osPermissionDeny: s.osPermissionDeny,
   landingLogin: s.landingLogin,
   landingExplore: s.landingExplore,
+  // Profile & Settings (text: these Compose rows have no ids)
+  profileTitle: s.profileTitle,
+  profileEdit: s.profileEdit,
+  profileMyFavorite: s.profileMyFavorite,
+  profileFollowing: s.profileFollowing,
+  profileReminders: s.profileReminders,
+  profileDownloads: s.profileDownloads,
+  profileMyAccount: s.profileMyAccount,
+  profileSettings: s.profileSettings,
+  profileHelp: s.profileHelp,
+  profileHomeCountry: s.profileHomeCountry,
+  profileCurrentLocation: s.profileCurrentLocation,
+  profileLanguage: s.profileLanguage,
+  profileLogout: s.profileLogout,
+  profileAppVersion: s.profileAppVersion,
+  downloadsTitle: s.downloadsTitle,
+  settingsDownloadQuality: s.settingsDownloadQuality,
+  downloadQualityTitle: s.downloadQualityTitle,
+  settingsAccountSettings: s.settingsAccountSettings,
+  settingsDeleteAccount: s.settingsDeleteAccount,
+  settingsCookies: s.settingsCookies,
+  helpHelp: s.helpHelp,
+  helpTerms: s.helpTerms,
+  helpPrivacy: s.helpPrivacy,
+  helpLicences: s.helpLicences,
+  contentCountryTitle: s.contentCountryTitle,
+  languageTitle: s.languageTitle,
+  editProfileTitle: s.editProfileTitle,
+  editTeamTitle: s.editTeamTitle,
+  sheetClose: s.sheetClose,
   // Player time label, e.g. 0:42 / 12:05 / 1:02:03 (not language-specific)
   elapsedTime: '\\d{1,2}:\\d{2}(:\\d{2})?'
 };
@@ -71,7 +101,29 @@ var ids = {
     tabHome: 'com.dazn:id/bottom_nav_home',
     tabScores: 'com.dazn:id/bottom_nav_stats_scores',
     tabForYou: 'com.dazn:id/bottom_nav_for_you',
-    tabSchedule: 'com.dazn:id/bottom_nav_schedule'
+    tabSchedule: 'com.dazn:id/bottom_nav_schedule',
+
+    // Profile & Settings and the pages it opens (recorded 13 Dec 2026)
+    profileCard: 'userProfileCard',                                  // Compose test tag
+    remindersToolbar: 'com.dazn:id/alerts_management_toolbar',      // My reminders -> Event Reminders
+    myAccountRoot: 'com.dazn:id/manage_subscription_root',          // My account -> "continue on a web browser"
+    myAccountWebButton: 'com.dazn:id/my_account_button',            // opens the browser: never tapped
+    settingsToolbar: 'com.dazn:id/settings_toolbar',                // Settings (and its sub-pages)
+    settingsItemHeader: 'com.dazn:id/clickable_item_header',        // Account settings -> Delete Account
+    cookieSheet: 'com.dazn:id/pc_layout',                            // OneTrust cookie preferences sheet
+    cookieAccept: 'com.dazn:id/btn_allow_all',                      // never tapped (changes consent)
+    cookieEssential: 'com.dazn:id/btn_reject_PC',                   // never tapped
+    cookieConfirm: 'com.dazn:id/btn_confirm_choices',               // never tapped
+    helpTitle: 'com.dazn:id/title_tv',                               // Help (HelpActivity)
+    helpWebView: 'com.dazn:id/web_view',
+    licencesWebView: 'com.dazn:id/licence_web_view',                // Software licences
+    followingToolbar: 'com.dazn:id/managed_favourites_toolbar',     // Following
+    followingAddMore: 'com.dazn:id/add_more',
+    profileName: 'profilePageItemNAME',                              // Edit my profile (Compose test tags)
+    profileEmail: 'profilePageItemEMAIL_ADDRESS',
+    profileAge: 'profilePageItemAGE',
+    profileGender: 'profilePageItemGENDER',
+    profilePhone: 'phoneLayoutTitle'
   },
   ios: {}
 };

@@ -1,0 +1,56 @@
+# Log in from the landing page: Log in -> email -> password -> submitted.
+# Ends when the password page has gone (credentials accepted). The notification dialog and
+# home checks are left to the caller:
+#   sign_in.yaml          fresh install: the dialog MUST appear, then home
+#   ensure_signed_in.yaml reused session: dialog only if it appears, then home
+# Screenshots go to reports/screenshots/${SHOT}/login-*. IDs recorded on the Galaxy S25, 13 Dec 2026.
+appId: ${APP_ID}
+---
+# Landing page: "Log in" (text needed only here: Explore and Log in share the LpButton id)
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.landingButtonText}
+      text: ${output.sel.landingLogin}
+    timeout: 20000
+- takeScreenshot: reports/screenshots/${SHOT}/login-1-landing
+- tapOn:
+    id: ${output.id.landingButton}
+    containsChild:
+      text: ${output.sel.landingLogin}
+
+# "Log in or sign up": email, then "Get started"
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.emailField}
+    timeout: 15000
+- tapOn:
+    id: ${output.id.emailField}
+- inputText: ${output.cfg.email}
+- takeScreenshot: reports/screenshots/${SHOT}/login-2-email-entered
+- tapOn:
+    id: ${output.id.emailSubmit}
+
+# "Welcome back!": the page repeats the email; "Log in" disabled until a password is typed
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.passwordField}
+    timeout: 15000
+- assertVisible:
+    text: ${output.cfg.email}
+- assertVisible:
+    id: ${output.id.loginSubmit}
+    enabled: false
+- takeScreenshot: reports/screenshots/${SHOT}/login-3-password-page
+
+# Password from TEST_PASSWORD (GitHub secret DAZN_PASSWORD in CI), then submit
+- tapOn:
+    id: ${output.id.passwordField}
+- inputText: ${output.cfg.password}
+- tapOn:
+    id: ${output.id.loginSubmit}
+
+# Credentials accepted: the password page goes away
+- extendedWaitUntil:
+    notVisible:
+      id: ${output.id.passwordField}
+    timeout: 20000

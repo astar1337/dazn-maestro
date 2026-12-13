@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: "Smoke: Profile & Settings lists every option"
+tags:
+  - smoke
+  - profile
+env:
+  SHOT: smoke-profile
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+# Only checks that the screen opens and every option is there. Opening each one is the
+# regression tour (regression/profile_settings_tour.yaml). If DAZN adds, removes or renames
+# an option, this fails and names it.
+- runFlow: ../../subflows/ensure_signed_in.yaml
+- runFlow: ../../subflows/profile/open_profile.yaml
+- takeScreenshot: reports/screenshots/${SHOT}/1-profile-top
+
+- assertVisible: ${output.sel.profileEdit}
+- assertVisible: ${output.sel.profileMyFavorite}
+- assertVisible: ${output.sel.profileFollowing}
+
+# The rows, top to bottom (scrolling as needed)
+- scrollUntilVisible: { element: { text: "${output.sel.profileReminders}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileDownloads}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileMyAccount}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileSettings}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileHelp}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileHomeCountry}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileCurrentLocation}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileLanguage}" }, direction: DOWN, timeout: 10000 }
+- scrollUntilVisible: { element: { text: "${output.sel.profileLogout}" }, direction: DOWN, timeout: 10000 }
+- assertVisible: ${output.sel.profileAppVersion}
+- takeScreenshot: reports/screenshots/${SHOT}/2-profile-bottom

@@ -1,1 +1,7 @@
+# Shared region gate: fails fast if traffic is not exiting from COUNTRY_CODE.
+# The HTTP call runs from the machine running Maestro, not the device. That is correct
+# when Maestro shares the device's network (docker-compose, host VPN, simulator).
+# With a VPN *app* on a real phone the two differ: use REGION_GATE=off then.
 appId: ${APP_ID}
+---
+- runScript: ../scripts/api/geo_check.js

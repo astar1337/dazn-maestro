@@ -53,6 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check flows (seconds, before the emulator build)
+        run: python3 tools/check_flows.py demo
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -133,6 +136,9 @@ jobs:
       DEVICE_SERIAL: ${{ vars.DAZN_DEVICE_SERIAL || 'R3CY20S5QWN' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check flows
+        run: python3 tools/check_flows.py dazn
 
       - name: Tools on PATH
         # The runner service doesn't load your shell profile, so add Maestro and adb explicitly

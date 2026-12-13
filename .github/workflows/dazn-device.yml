@@ -82,6 +82,9 @@ jobs:
       EXPECT_HW_SERIAL: ${{ vars.DAZN_DEVICE_SERIAL || 'R3CY20S5QWN' }}
       PHONE_TS_IP: ${{ secrets.PHONE_TS_IP }}
       MAESTRO_VERSION: "2.13.0"
+      # Maestro installs and starts its driver on the phone every run. Over Tailscale (runner in a
+      # GitHub data centre, phone at home) that is slower than USB: allow 3 min instead of the default.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
     steps:
       - uses: actions/checkout@v4
 
@@ -134,6 +137,11 @@ jobs:
           printf '%s\n' "$ADB_KEY_PUB" > ~/.android/adbkey.pub
           chmod 600 ~/.android/adbkey
           adb start-server
+
+      - name: Tailscale path to the phone (direct or relayed, latency)
+        run: |
+          # "via DERP(...)" = relayed through a Tailscale server: slower, expect longer Maestro steps
+          tailscale ping --c 3 --until-direct=false "$PHONE_TS_IP" || echo "::warning::tailscale ping got no reply (the phone may still be reachable on 5555)"
 
       - name: Connect to the phone over Tailscale
         run: |

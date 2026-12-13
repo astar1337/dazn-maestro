@@ -1,0 +1,3 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"Flow file: `targets/dazn/flows/smoke/profile_settings.yaml`","222382","Smoke: Profile & Settings lists every option","dazn","2026-12-13","passed","2026-12-13","","smoke","",""
+"Flow file: `targets/dazn/flows/regression/profile_settings_tour.yaml`","461450","Regression: Profile & Settings tour (open each option, check its page, screenshot, back)","dazn","2026-12-13","passed","2026-12-13","","regression","",""

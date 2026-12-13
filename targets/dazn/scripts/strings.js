@@ -24,9 +24,9 @@ var STRINGS = {
     playButton: '(?i)play|watch( now)?|resume',
     offlineError: '(?i).*(no internet|offline|connection).*',
     osPermissionDeny: "(?i)don.t allow|deny",
-    landingLogin: 'Log in',
-    landingExplore: 'Explore'
-
+    landingLogin: 'Log in',                      // confirmed on device
+    landingExplore: 'Explore',                   // confirmed on device
+    emailContinue: 'Get started|Continue|Next'   // from your earlier working login flow
   },
   de: {
     consentAccept: 'Alle akzeptieren|Akzeptieren|Zustimmen',
@@ -43,7 +43,10 @@ var STRINGS = {
     signOut: '(?i)abmelden|ausloggen',
     playButton: '(?i)abspielen|ansehen|jetzt ansehen|fortsetzen',
     offlineError: '(?i).*(keine internet|offline|verbindung).*',
-    osPermissionDeny: '(?i)nicht zulassen|nicht erlauben|ablehnen'
+    osPermissionDeny: '(?i)nicht zulassen|nicht erlauben|ablehnen',
+    landingLogin: 'Anmelden',                    // VERIFY on a German-language device
+    landingExplore: 'Entdecken',                 // VERIFY
+    emailContinue: 'Weiter|Los geht.s'           // "Weiter" from your earlier flow; VERIFY the rest
   },
   pl: {
     consentAccept: 'Akceptuj( wszystkie)?|Zgadzam się',
@@ -60,7 +63,10 @@ var STRINGS = {
     signOut: '(?i)wyloguj( się)?',
     playButton: '(?i)odtwórz|oglądaj|wznów',
     offlineError: '(?i).*(brak internetu|offline|połączeni).*',
-    osPermissionDeny: '(?i)nie zezwalaj|odmów'
+    osPermissionDeny: '(?i)nie zezwalaj|odmów',
+    landingLogin: 'Zaloguj się|Zaloguj',         // VERIFY on a Polish-language device
+    landingExplore: 'Odkrywaj|Przeglądaj',       // VERIFY
+    emailContinue: '(?i)dalej|kontynuuj|rozpocznij'  // VERIFY
   }
 };
 

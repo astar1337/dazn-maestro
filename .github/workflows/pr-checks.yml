@@ -4,7 +4,7 @@
 #
 # Same script locally:  tools/pr_checks.sh
 
-name: pr-checks
+name: Pr-verification
 
 on:
   pull_request:

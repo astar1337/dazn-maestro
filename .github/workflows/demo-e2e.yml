@@ -6,7 +6,7 @@
 #
 # Secrets (optional): WG_CONF_<REGION>. Without it the demo runs without VPN, region gate off.
 
-name: demo-e2e
+name: Demo-e2e-emulator-docker
 
 on:
   pull_request:

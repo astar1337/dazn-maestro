@@ -5,7 +5,7 @@
 # Secrets: DAZN_EMAIL / DAZN_PASSWORD (optional per-region: DAZN_EMAIL_<REGION>)
 # Self-hosted runners must only be used on a PRIVATE repo.
 
-name: dazn-device
+name: DAZN-e2e-physical
 
 on:
   workflow_dispatch:

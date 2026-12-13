@@ -11,7 +11,7 @@
 # GitHub Pages sites are PUBLIC on free plans, even for private repos on paid plans unless
 # you have Enterprise Cloud access control: everything published here is visible to anyone.
 
-name: publish-allure
+name: Publish-allure-reports
 
 on:
   workflow_call:

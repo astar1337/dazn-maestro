@@ -127,6 +127,32 @@ PRs that touch demo or shared code run demo smoke; the full suite runs nightly a
 Make **only `pr-checks`** a required status check (Settings → Branches → branch protection on `main`).
 `demo-e2e` skips PRs that don't touch its files, and a skipped required check blocks the merge.
 
+### Allure report (GitHub Pages)
+
+`demo-e2e` and `dazn-device` each end with a `report` job (`publish-allure.yml`). It turns the run into an
+Allure report: one test per flow, one step per screenshot, Maestro's failure screenshot on failed flows,
+and `smoke`/`regression` suites. The report is published to the `gh-pages` branch, and the run summary
+gets an **Open the report** link.
+
+| URL | What |
+|---|---|
+| `https://<owner>.github.io/dazn-maestro/` | index: latest report per target |
+| `.../demo/<run>/`, `.../dazn/<run>/` | one report per run (last 20 kept) |
+| `.../demo/latest/`, `.../dazn/latest/` | newest run |
+
+Trends and flaky-flow history build up from the second run on.
+
+**One-time setup:** Settings → Pages → Source: *Deploy from a branch* → `gh-pages` / `(root)`
+(the branch appears after the first publish).
+
+**Visibility:** GitHub Pages sites are **public** on free plans, and on paid plans unless you use
+Enterprise Cloud access control. The DAZN report includes screenshots of the DAZN app signed in with
+your test account. Only screenshots are published, never Maestro's command logs (they contain typed
+text). The zipped artifact is still uploaded as before.
+
+Locally: `python3 tools/build_allure_results.py reports reports/allure-results --target demo`, then
+`npx allure-commandline generate reports/allure-results -o reports/allure --clean` (needs Java).
+
 Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE` (demo VPN).
 Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.
 

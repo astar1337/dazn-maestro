@@ -102,12 +102,27 @@ jobs:
           ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" \
             --device "$SERIAL" ${FLOW:+--flow "$FLOW"}
 
-      - name: Results table
+      - name: Results table + Allure results
         if: always()
-        run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        run: |
+          python3 tools/build_allure_results.py reports reports/allure-results \
+            --target dazn --region "$DAZN_REGION" --tags "$TAGS" || true
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: e2e-report-dazn-${{ env.DAZN_REGION }}
           path: reports/
+
+  # Allure report on GitHub Pages, linked from this run's summary.
+  # Note: Pages is public; this publishes DAZN app screenshots from your test account.
+  report:
+    needs: dazn-device
+    if: always() && needs.dazn-device.result != 'skipped' && needs.dazn-device.result != 'cancelled'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-allure.yml
+    with:
+      target: dazn
+      artifact: e2e-report-dazn-${{ inputs.region }}

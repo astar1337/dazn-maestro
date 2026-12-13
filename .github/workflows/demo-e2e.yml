@@ -100,6 +100,8 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" reports 2>/dev/null || true
           mkdir -p reports
           python3 tools/build_report.py reports
+          python3 tools/build_allure_results.py reports reports/allure-results \
+            --target demo --region "$DEMO_REGION" --tags "$DEMO_TAGS"
           cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -107,3 +109,14 @@ jobs:
         with:
           name: e2e-report-demo-${{ env.DEMO_REGION }}
           path: reports/
+
+  # Allure report on GitHub Pages, linked from this run's summary
+  report:
+    needs: demo-emulator
+    if: always() && needs.demo-emulator.result != 'skipped' && needs.demo-emulator.result != 'cancelled'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-allure.yml
+    with:
+      target: demo
+      artifact: e2e-report-demo-${{ inputs.region || 'de' }}

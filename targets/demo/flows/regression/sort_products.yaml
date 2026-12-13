@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: "Demo regression: sorting by price and by name reorders the catalog"
+tags:
+  - regression
+  - catalog
+env:
+  SHOT: regression-sort-products
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+
+# Price ascending: the cheapest product (Onesie, $ 7.99) comes first
+- tapOn:
+    id: ${output.id.sort}
+- takeScreenshot: reports/screenshots/${SHOT}/1-sort-dialog
+- tapOn: ${output.sel.sortPriceAsc}
+- copyTextFrom:
+    id: ${output.id.productTitle}
+    index: 0
+- assertTrue:
+    condition: ${new RegExp('^(' + output.sel.cheapestProduct + ')$').test(maestro.copiedText)}
+    label: "First product after Price - Ascending is the cheapest"
+- takeScreenshot: reports/screenshots/${SHOT}/2-price-ascending
+
+# Name descending: "Test.allTheThings() T-Shirt" sorts after every "Sauce Labs ..." product
+- tapOn:
+    id: ${output.id.sort}
+- tapOn: ${output.sel.sortNameDesc}
+- copyTextFrom:
+    id: ${output.id.productTitle}
+    index: 0
+- assertTrue:
+    condition: ${new RegExp('^(' + output.sel.lastByNameDesc + ')$').test(maestro.copiedText)}
+    label: "First product after Name - Descending is the last alphabetically"
+- takeScreenshot: reports/screenshots/${SHOT}/3-name-descending

@@ -1,0 +1,22 @@
+# From the catalog, open the product named PRODUCT (regex) and wait for its detail page.
+# Usage:
+# - runFlow:
+#     file: ../../subflows/open_product.yaml
+#     env:
+#       PRODUCT: ${output.sel.backpack}
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: ${output.id.productTitle}
+      text: ${PRODUCT}
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: ${output.id.productTitle}
+    text: ${PRODUCT}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.addToCart}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/product-detail

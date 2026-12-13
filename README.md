@@ -75,6 +75,35 @@ TARGET=demo docker compose -f docker-compose.yml -f docker-compose.vpn.yml --env
 Maestro Studio does not read env files: create a Studio environment per target with the same
 variables, plus `APP_ID` (Android package name).
 
+## Reports and screenshots
+
+Every flow takes a screenshot after each step that changes the screen, into
+`reports/screenshots/<flow>/`. After a run, `tools/build_report.py` builds:
+
+- `reports/index.html`: every flow with its result and its screenshots in step order,
+  plus Maestro's own failure screenshots
+- `reports/summary.md`: a results table (CI shows it on the run page)
+
+Locally, open `reports/index.html` after `./run.sh`. In CI, download the
+`e2e-report-*` artifact from the run.
+
+### Demo suite (Sauce Labs My Demo App)
+
+| Tag | Flow | Covers |
+|---|---|---|
+| smoke | `login` | valid login, menu switches to Log Out |
+| smoke | `catalog_browse` | product grid, product page name and price, back |
+| smoke | `add_to_cart` | quantity +1, add to cart, header badge, cart contents |
+| regression | `sort_products` | price ascending and name descending reorder the grid |
+| regression | `cart_remove` | removing the only item shows the empty cart |
+| regression | `checkout_complete` | signed-out checkout: login prompt, shipping, payment, review, order placed |
+| regression | `checkout_validation` | empty shipping form shows field errors and does not continue |
+| regression | `logout` | confirm dialog, logged-out message, menu shows Log In |
+| regression | `login_locked_out` | locked-out user is refused |
+| regression | `login_validation` | empty username / password errors |
+
+PRs run the whole demo suite (`smoke,regression`).
+
 ## CI (`.github/workflows/e2e.yml`)
 
 | Job | Trigger | Runs on |

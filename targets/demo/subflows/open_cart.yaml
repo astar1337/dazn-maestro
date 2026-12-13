@@ -1,0 +1,9 @@
+# Header cart icon -> cart screen ("My Cart" with items, or "No Items" when empty).
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${output.id.cart}
+- extendedWaitUntil:
+    visible: "(${output.sel.myCart})|(${output.sel.noItems})"
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/cart

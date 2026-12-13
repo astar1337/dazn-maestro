@@ -33,14 +33,18 @@ on:
         description: "DAZN region (needs env/dazn-<region>.env.example)"
         default: "pl"
       tags:
-        description: "Tags (comma-separated)"
+        description: "DAZN tags (comma-separated)"
         default: "smoke"
+      demo_tags:
+        description: "Demo tags (comma-separated; the full demo suite is smoke,regression)"
+        default: "smoke,regression"
       flow:
         description: "Optional single flow, e.g. targets/demo/flows/smoke/login.yaml (only applies to its own target)"
         default: ""
 
 env:
   TAGS: ${{ inputs.tags || 'smoke' }}
+  DEMO_TAGS: ${{ inputs.demo_tags || 'smoke,regression' }}
   FLOW: ${{ inputs.flow || '' }}
   DEMO_REGION: ${{ inputs.demo_region || 'de' }}
   DAZN_REGION: ${{ inputs.dazn_region || 'pl' }}
@@ -89,14 +93,23 @@ jobs:
       - name: Run (Docker emulator)
         run: |
           [[ "$FLOW" == targets/demo/* ]] || FLOW=""
-          export TARGET=demo FLOW
+          export TARGET=demo FLOW TAGS="$DEMO_TAGS"
           docker compose ${{ steps.vpn.outputs.files }} --env-file "env/demo-${DEMO_REGION}.env" \
             up --build --abort-on-container-exit --exit-code-from maestro
+
+      - name: Build report (screenshots + results table)
+        if: always()
+        run: |
+          # The container wrote reports/ as root; take ownership so the runner can add to it
+          sudo chown -R "$(id -u):$(id -g)" reports 2>/dev/null || true
+          mkdir -p reports
+          python3 tools/build_report.py reports
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reports-demo-${{ env.DEMO_REGION }}
+          name: e2e-report-demo-${{ env.DEMO_REGION }}
           path: reports/
 
   api:
@@ -164,8 +177,11 @@ jobs:
           [[ "$FLOW" == targets/dazn/* ]] || FLOW=""
           ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" \
             --device "$SERIAL" ${FLOW:+--flow "$FLOW"}
+      - name: Results table
+        if: always()
+        run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reports-dazn-${{ env.DAZN_REGION }}
+          name: e2e-report-dazn-${{ env.DAZN_REGION }}
           path: reports/

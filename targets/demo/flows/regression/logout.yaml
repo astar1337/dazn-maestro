@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: "Demo regression: log out after confirming; menu offers Log In again"
+tags:
+  - regression
+  - login
+env:
+  SHOT: regression-logout
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/login.yaml
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.productsTitle}
+      text: ${output.sel.productsTitle}
+    timeout: 15000
+- tapOn:
+    id: ${output.id.menu}
+- tapOn: ${output.sel.logoutMenuItem}
+- takeScreenshot: reports/screenshots/${SHOT}/1-confirm-dialog
+- tapOn: ${output.sel.logoutConfirm}
+- extendedWaitUntil:
+    visible: ${output.sel.loggedOut}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/2-logged-out-message
+- tapOn: ${output.sel.dialogOk}
+- tapOn:
+    id: ${output.id.menu}
+- assertVisible: ${output.sel.loginMenuItem}
+- assertNotVisible: ${output.sel.logoutMenuItem}
+- takeScreenshot: reports/screenshots/${SHOT}/3-menu-shows-login

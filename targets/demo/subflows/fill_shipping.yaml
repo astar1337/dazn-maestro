@@ -1,0 +1,44 @@
+# Checkout shipping form is showing: fill the required fields and continue to payment.
+# Values are the app's own placeholder examples, so the data is obviously fake.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${output.id.fullName}
+- inputText: Rebecca Winter
+- tapOn:
+    id: ${output.id.address1}
+- inputText: Mandorley 112
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: ${output.id.city}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.city}
+- inputText: Truro
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: ${output.id.zip}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.zip}
+- inputText: "89750"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: ${output.id.country}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.country}
+- inputText: United Kingdom
+- hideKeyboard
+- takeScreenshot: reports/screenshots/${SHOT}/checkout-1-shipping
+- scrollUntilVisible:
+    element:
+      id: ${output.id.checkoutButton}
+      text: ${output.sel.toPayment}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.checkoutButton}
+    text: ${output.sel.toPayment}

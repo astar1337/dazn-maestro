@@ -5,26 +5,58 @@
 var s = output.str;
 var platform = String(maestro.platform).toLowerCase();
 
-output.sel = {
-  productsTitle: s.productsTitle,
-  loginMenuItem: s.loginMenuItem,
-  logoutMenuItem: s.logoutMenuItem,
-  loginTitle: s.loginTitle,
-  usernameRequired: s.usernameRequired,
-  passwordRequired: s.passwordRequired,
-  lockedOut: s.lockedOut
-};
+// Every string is also a text selector under the same name
+output.sel = {};
+for (var k in s) output.sel[k] = s[k];
 
 var PKG = 'com.saucelabs.mydemoapp.android:id/';
 var ids = {
   android: {
-    menu: PKG + 'menuIV',              // hamburger menu (top left)
-    productsTitle: PKG + 'productTV',  // "Products" header on the catalog
+    // Header (every screen)
+    menu: PKG + 'menuIV',                  // hamburger menu
+    sort: PKG + 'sortIV',                  // sort button (catalog)
+    cart: PKG + 'cartRL',                  // cart icon
+    cartBadge: PKG + 'cartTV',             // number of items in cart
+
+    // Catalog / product detail
+    productsTitle: PKG + 'productTV',      // screen title ("Products", product name, "My Cart")
+    productTitle: PKG + 'titleTV',         // product name in a grid / cart row
+    price: PKG + 'priceTV',
+    plus: PKG + 'plusIV',
+    quantity: PKG + 'noTV',
+    addToCart: PKG + 'cartBt',             // "Add to cart" on detail, "Proceed To Checkout" in cart
+
+    // Login
     username: PKG + 'nameET',
     password: PKG + 'passwordET',
     loginButton: PKG + 'loginBtn',
     usernameError: PKG + 'nameErrorTV',
-    passwordError: PKG + 'passwordErrorTV'
+    passwordError: PKG + 'passwordErrorTV',
+
+    // Cart
+    removeItem: PKG + 'removeBt',
+    noItemsTitle: PKG + 'noItemTitleTV',
+    itemCount: PKG + 'itemsTV',
+
+    // Checkout: shipping
+    fullName: PKG + 'fullNameET',
+    address1: PKG + 'address1ET',
+    city: PKG + 'cityET',
+    zip: PKG + 'zipET',
+    country: PKG + 'countryET',
+    fullNameError: PKG + 'fullNameErrorTV',
+    address1Error: PKG + 'address1ErrorTV',
+    checkoutButton: PKG + 'paymentBtn',    // "To Payment" / "Review Order" / "Place Order"
+
+    // Checkout: payment
+    cardName: PKG + 'nameET',
+    cardNumber: PKG + 'cardNumberET',
+    expiry: PKG + 'expirationDateET',
+    securityCode: PKG + 'securityCodeET',
+
+    // Checkout: complete
+    completeTitle: PKG + 'completeTV',
+    continueShopping: PKG + 'shoopingBt'   // [sic] the app's own spelling
   },
   ios: {}
 };

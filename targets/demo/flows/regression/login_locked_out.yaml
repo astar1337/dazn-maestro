@@ -3,6 +3,8 @@ name: "Demo regression: locked-out user is refused"
 tags:
   - regression
   - login
+env:
+  SHOT: regression-login-locked-out
 onFlowStart:
   - runFlow: ../../subflows/bootstrap.yaml
 ---
@@ -17,3 +19,4 @@ onFlowStart:
 # Still on the login form, not signed in
 - assertVisible:
     id: ${output.id.loginButton}
+- takeScreenshot: reports/screenshots/${SHOT}/1-locked-out-error

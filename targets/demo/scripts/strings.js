@@ -15,8 +15,6 @@ var STRINGS = {
     passwordRequired: 'Enter Password',
     lockedOut: 'Sorry this user has been locked out.',
     logoutConfirm: '(?i)logout',                  // dialog button "LOGOUT" (may render upper-case)
-    loggedOut: 'You are Successfully logged out.',
-    dialogOk: '(?i)ok',
 
     // Catalog / product
     backpack: 'Sauce Labs Backpack',

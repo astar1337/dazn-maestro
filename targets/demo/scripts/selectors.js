@@ -20,6 +20,7 @@ var ids = {
 
     // Catalog / product detail
     productsTitle: PKG + 'productTV',      // screen title ("Products", product name, "My Cart")
+    productImage: PKG + 'productIV',       // catalog grid image: the only tappable part of an item
     productTitle: PKG + 'titleTV',         // product name in a grid / cart row
     price: PKG + 'priceTV',
     plus: PKG + 'plusIV',

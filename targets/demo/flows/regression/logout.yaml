@@ -20,11 +20,13 @@ onFlowStart:
 - tapOn: ${output.sel.logoutMenuItem}
 - takeScreenshot: reports/screenshots/${SHOT}/1-confirm-dialog
 - tapOn: ${output.sel.logoutConfirm}
+# App 2.3.0 shows no "logged out" message (LoginFragment.showAlert() is commented out):
+# logout lands straight on the login screen.
 - extendedWaitUntil:
-    visible: ${output.sel.loggedOut}
+    visible:
+      id: ${output.id.loginButton}
     timeout: 10000
-- takeScreenshot: reports/screenshots/${SHOT}/2-logged-out-message
-- tapOn: ${output.sel.dialogOk}
+- takeScreenshot: reports/screenshots/${SHOT}/2-back-on-login
 - tapOn:
     id: ${output.id.menu}
 - assertVisible: ${output.sel.loginMenuItem}

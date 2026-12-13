@@ -8,5 +8,6 @@ appId: ${APP_ID}
       text: ${ROW}
     direction: DOWN
     timeout: 15000
-    centerElement: true
+    # No centerElement: rows near the end (Language) can never reach the middle of the screen,
+    # so centring keeps scrolling until it times out. Visible is enough to tap.
 - tapOn: ${ROW}

@@ -4,7 +4,7 @@ A Maestro E2E framework that runs **two app targets on two kinds of infrastructu
 
 | Target | App | Where it runs | Why |
 |---|---|---|---|
-| `dazn` | DAZN store app (Android) | **Real phone** via a self-hosted GitHub runner | The store build is app-sealed: it detects emulators and kills itself |
+| `dazn` | DAZN store app (Android) | **Real phone**, driven from a GitHub runner over Tailscale | The store build is app-sealed: it detects emulators and kills itself |
 | `demo` | [Sauce Labs My Demo App](https://github.com/saucelabs/my-demo-app-android) | **GitHub cloud**: Docker + Android emulator (+ WireGuard VPN) | Not sealed, no native code: runs on x86 emulators, so it exercises the full cloud pipeline |
 
 Both share one runner (`run.sh`), one config layer (`scripts/config.js`), the region gate and the
@@ -110,7 +110,7 @@ PRs that touch demo or shared code run demo smoke; the full suite runs nightly a
 |---|---|---|---|
 | `pr-checks` | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
 | `demo-e2e` | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
-| `dazn-device` | manual only (`api` → `dazn-device`) | depends | GitHub cloud → your self-hosted Mac + phone |
+| `dazn-device` | manual only (`api` → `dazn-device`) | depends | GitHub cloud → your phone over Tailscale (adb on port 5555) |
 
 **`pr-checks`** is the gate. Run the same thing locally with `tools/pr_checks.sh`. It fails a PR when:
 
@@ -156,11 +156,27 @@ Locally: `python3 tools/build_allure_results.py reports reports/allure-results -
 Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE` (demo VPN).
 Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.
 
-**Self-hosted runner:** Settings → Actions → Runners → New self-hosted runner (macOS). Keep the
-phone plugged in and unlocked. The job picks the phone with `tools/pick_device.sh`: it prefers the
-serial in the repo variable `DAZN_DEVICE_SERIAL` (default `R3CY20S5QWN`), and fails with a clear
-message if the phone is missing, unauthorised or doesn't have the app installed. Only use self-hosted runners on a **private** repository: on a
-public one, anyone opening a PR can run code on your Mac.
+**DAZN phone over Tailscale.** `dazn-device` runs on a GitHub-hosted runner. The runner joins your
+Tailscale network as an ephemeral `tag:ci` device and connects to the phone with network adb. Nothing
+runs on your Mac.
+
+One-time setup:
+1. Tailscale on the phone (key expiry disabled on its Machines entry).
+2. Tailscale access policy: `tag:ci` may reach **only** `phone:5555`, with a `tests` block that rejects
+   any wider rule.
+3. Tailscale OAuth client (Settings → Trust credentials): scope **Auth Keys** write, tag `tag:ci`.
+4. A dedicated adb key the phone has approved. Make it with `adb keygen`, then connect once using only
+   that key (separate `HOME` and `ANDROID_ADB_SERVER_PORT`) and tick "Always allow".
+5. Repo secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `PHONE_TS_IP`, `ADB_KEY`, `ADB_KEY_PUB`,
+   plus `DAZN_EMAIL` / `DAZN_PASSWORD`.
+
+Before each run: the phone is awake, unlocked, on Wi-Fi and connected to Tailscale, and
+`adb tcpip 5555` is active. It resets when the phone reboots, so plug in USB and run it again.
+The job checks each of these and stops with a message naming the one that failed. It also checks the
+hardware serial (`DAZN_DEVICE_SERIAL`, default `R3CY20S5QWN`), so a wrong IP can't test another device.
+
+Never expose adb to the internet with a router port-forward: anyone reaching port 5555 could control
+the phone.
 
 ## Known limits
 

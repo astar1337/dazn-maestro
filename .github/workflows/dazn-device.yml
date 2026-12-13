@@ -1,9 +1,18 @@
-# DAZN store app on a real phone via a self-hosted runner (your Mac + phone).
-# DAZN is app-sealed and kills itself on emulators, so this is manual only:
-# start it from Actions -> dazn-device -> Run workflow, with the phone plugged in and unlocked.
+# DAZN store app on your real phone, driven from a GitHub-hosted runner over Tailscale.
+# DAZN is app-sealed and kills itself on emulators, so it runs on the phone; manual only.
 #
-# Secrets: DAZN_EMAIL / DAZN_PASSWORD (optional per-region: DAZN_EMAIL_<REGION>)
-# Self-hosted runners must only be used on a PRIVATE repo.
+#   GitHub runner --(Tailscale, tag:ci)--> phone 100.x.y.z:5555 (adb over network) --> Maestro
+#
+# The Tailscale policy lets tag:ci reach ONLY the phone on port 5555. Nothing runs on your Mac.
+#
+# Before a run: phone awake, unlocked, on Wi-Fi, Tailscale connected, and `adb tcpip 5555`
+# active (it resets when the phone reboots: plug in USB and run it again).
+#
+# Secrets:
+#   DAZN_EMAIL / DAZN_PASSWORD        DAZN test account (optional per-region: DAZN_EMAIL_<REGION>)
+#   TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET   Tailscale OAuth client (Auth Keys write, tag:ci)
+#   PHONE_TS_IP                       the phone's Tailscale IP
+#   ADB_KEY / ADB_KEY_PUB             adb key pair the phone has approved ("Always allow")
 
 name: DAZN-e2e-physical
 
@@ -66,23 +75,87 @@ jobs:
     needs: api
     # Run even when the API job was switched off, but not when it failed
     if: always() && (needs.api.result == 'success' || needs.api.result == 'skipped')
-    runs-on: [self-hosted, macOS]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # Preferred phone. Override without editing this file: repo Settings -> Variables -> DAZN_DEVICE_SERIAL
-      DEVICE_SERIAL: ${{ vars.DAZN_DEVICE_SERIAL || 'R3CY20S5QWN' }}
+      # Which phone it must be (hardware serial). Override: repo Settings -> Variables -> DAZN_DEVICE_SERIAL
+      EXPECT_HW_SERIAL: ${{ vars.DAZN_DEVICE_SERIAL || 'R3CY20S5QWN' }}
+      PHONE_TS_IP: ${{ secrets.PHONE_TS_IP }}
+      MAESTRO_VERSION: "2.13.0"
     steps:
       - uses: actions/checkout@v4
 
       - name: Check flows
         run: python3 tools/check_flows.py dazn
 
-      - name: Tools on PATH
-        # The runner service doesn't load your shell profile, so add Maestro and adb explicitly
+      - name: Check secrets are set
+        env:
+          TS_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          ADB_KEY: ${{ secrets.ADB_KEY }}
+          ADB_KEY_PUB: ${{ secrets.ADB_KEY_PUB }}
         run: |
+          missing=()
+          for v in TS_ID:TS_OAUTH_CLIENT_ID TS_SECRET:TS_OAUTH_SECRET ADB_KEY:ADB_KEY ADB_KEY_PUB:ADB_KEY_PUB PHONE_TS_IP:PHONE_TS_IP; do
+            var="${v%%:*}"; [[ -n "${!var}" ]] || missing+=("${v#*:}")
+          done
+          (( ${#missing[@]} == 0 )) || { echo "::error::Missing repo secrets: ${missing[*]}"; exit 1; }
+
+      - name: Join Tailscale (ephemeral, tag:ci)
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install adb and Maestro
+        run: |
+          if [[ -x "${ANDROID_HOME:-/nonexistent}/platform-tools/adb" ]]; then
+            echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq adb
+          fi
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-          echo "$HOME/Library/Android/sdk/platform-tools" >> "$GITHUB_PATH"
-          [[ -d /opt/homebrew/bin ]] && echo "/opt/homebrew/bin" >> "$GITHUB_PATH" || true
+
+      - name: Restore the CI adb key (the one the phone trusts)
+        env:
+          ADB_KEY: ${{ secrets.ADB_KEY }}
+          ADB_KEY_PUB: ${{ secrets.ADB_KEY_PUB }}
+        run: |
+          adb kill-server >/dev/null 2>&1 || true
+          mkdir -p ~/.android
+          printf '%s\n' "$ADB_KEY" > ~/.android/adbkey
+          printf '%s\n' "$ADB_KEY_PUB" > ~/.android/adbkey.pub
+          chmod 600 ~/.android/adbkey
+          adb start-server
+
+      - name: Connect to the phone over Tailscale
+        run: |
+          target="$PHONE_TS_IP:5555"
+          # 1. Port reachable? (Tailscale path + adb tcpip on the phone)
+          for i in $(seq 1 12); do
+            nc -z -w 3 "$PHONE_TS_IP" 5555 && break
+            [[ $i == 12 ]] && { echo "::error::Phone not reachable on port 5555. Check: phone awake and on Wi-Fi, Tailscale connected on the phone, 'adb tcpip 5555' still active (resets on reboot), PHONE_TS_IP correct, Tailscale policy allows tag:ci -> phone:5555"; exit 1; }
+            echo "waiting for the phone ($i/12)"; sleep 5
+          done
+          # 2. adb connect and wait for an authorised connection
+          adb connect "$target"
+          for i in $(seq 1 10); do
+            state="$(adb devices | awk -v t="$target" '$1==t {print $2}')"
+            [[ "$state" == device ]] && break
+            if [[ "$state" == unauthorized ]]; then
+              echo "::error::The phone rejected the CI adb key. Approve it again (see README: Tailscale setup, adb key) and tick 'Always allow'"; exit 1
+            fi
+            sleep 2
+          done
+          [[ "$state" == device ]] || { echo "::error::adb connection state '$state' (expected 'device')"; exit 1; }
+          echo "SERIAL=$target" >> "$GITHUB_ENV"
 
       - name: Build env file
         run: tools/write_env.sh "dazn-${DAZN_REGION}"
@@ -90,13 +163,12 @@ jobs:
           TEST_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region)] || secrets.DAZN_EMAIL }}
           TEST_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region)] || secrets.DAZN_PASSWORD }}
 
-      - name: Pick and check the phone
+      - name: Check it is the right phone, awake, with DAZN installed
         run: |
           set -a; source "env/dazn-${DAZN_REGION}.env"; set +a
-          SERIAL="$(APP_ID="$ANDROID_APP_ID" tools/pick_device.sh "$DEVICE_SERIAL")"
-          echo "SERIAL=$SERIAL" >> "$GITHUB_ENV"
+          APP_ID="$ANDROID_APP_ID" tools/pick_device.sh "$SERIAL" >/dev/null
 
-      - name: Run on the connected phone
+      - name: Run on the phone
         run: |
           [[ "$FLOW" == targets/dazn/* ]] || FLOW=""
           ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" \
@@ -108,6 +180,10 @@ jobs:
           python3 tools/build_allure_results.py reports reports/allure-results \
             --target dazn --region "$DAZN_REGION" --tags "$TAGS" || true
           cat reports/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Disconnect from the phone
+        if: always()
+        run: adb disconnect "$SERIAL" >/dev/null 2>&1 || true
 
       - uses: actions/upload-artifact@v4
         if: always()

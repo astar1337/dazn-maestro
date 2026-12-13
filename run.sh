@@ -104,7 +104,7 @@ find "$HOME/.maestro" reports/debug -type f -name '*.png' -newer "$MARKER" 2>/de
       */reports/screenshots/*)
         rel="${f##*/reports/screenshots/}"
         mkdir -p "reports/screenshots/$(dirname "$rel")"
-        [ -e "reports/screenshots/$rel" ] || cp "$f" "reports/screenshots/$rel" ;;
+        [ -e "reports/screenshots/$rel" ] || cp -p "$f" "reports/screenshots/$rel" ;;
     esac
   done
 rm -f "$MARKER"

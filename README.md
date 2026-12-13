@@ -86,7 +86,9 @@ Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE
 Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.
 
 **Self-hosted runner:** Settings → Actions → Runners → New self-hosted runner (macOS). Keep the
-phone plugged in and unlocked. Only use self-hosted runners on a **private** repository: on a
+phone plugged in and unlocked. The job picks the phone with `tools/pick_device.sh`: it prefers the
+serial in the repo variable `DAZN_DEVICE_SERIAL` (default `R3CY20S5QWN`), and fails with a clear
+message if the phone is missing, unauthorised or doesn't have the app installed. Only use self-hosted runners on a **private** repository: on a
 public one, anyone opening a PR can run code on your Mac.
 
 ## Known limits

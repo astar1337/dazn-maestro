@@ -187,6 +187,16 @@ jobs:
               echo "force-stop $pkg"; adb -s "$SERIAL" shell am force-stop "$pkg" || true
             done
           adb -s "$SERIAL" shell pkill -f uiautomator 2>/dev/null && echo "killed stray uiautomator" || true
+          # Background programs started over adb (owner "shell", raw app_process: screen mirrors,
+          # automation agents, MCP helpers) survive the session that started them and keep the UI
+          # automation connection. Seen on this phone: a 800 MB shell app_process blocking Maestro.
+          # The shell user can only stop its own processes, never system ones or apps.
+          for pid in $(adb -s "$SERIAL" shell ps -A -o USER,PID,NAME 2>/dev/null | tr -d '\r' \
+                       | awk '$1=="shell" && $3 ~ /^app_process/ {print $2}'); do
+            what="$(adb -s "$SERIAL" shell "tr '\\0' ' ' < /proc/$pid/cmdline" 2>/dev/null | tr -d '\r' | cut -c1-200)"
+            echo "kill shell app_process $pid: ${what:-?}"
+            adb -s "$SERIAL" shell kill "$pid" || true
+          done
 
       - name: Run on the phone
         run: |
@@ -203,6 +213,10 @@ jobs:
           echo "== Maestro / test packages installed";  d pm list packages | grep -iE "maestro|orchestrator|test\.services" || echo "(none)"
           echo "== Instrumentations";                   d pm list instrumentation || true
           echo "== Automation-related processes";       d ps -A | grep -iE "maestro|uiautomator|instrument|orchestrator|droidrun|devicekit|mobilecli|app_process" || echo "(none)"
+          echo "== Shell-owned app_process (adb-started programs) with their command lines"
+          for pid in $(d ps -A -o USER,PID,NAME | awk '$1=="shell" && $3 ~ /^app_process/ {print $2}'); do
+            echo "$pid: $(d "tr '\\0' ' ' < /proc/$pid/cmdline" | cut -c1-200)"
+          done
           echo "== Listening ports 7001/7002 (Maestro driver) on the phone"
           d "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null" | awk 'NR>1 && $4=="0A" {print $2}' | grep -iE ":1B59|:1B5A" || echo "(nothing on 7001/7002)"
           echo "== adb forwards (runner)";             adb forward --list || true

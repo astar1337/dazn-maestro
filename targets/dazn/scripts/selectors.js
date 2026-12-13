@@ -114,9 +114,10 @@ var ids = {
     cookieAccept: 'com.dazn:id/btn_allow_all',                      // never tapped (changes consent)
     cookieEssential: 'com.dazn:id/btn_reject_PC',                   // never tapped
     cookieConfirm: 'com.dazn:id/btn_confirm_choices',               // never tapped
-    helpTitle: 'com.dazn:id/title_tv',                               // Help (HelpActivity)
-    helpWebView: 'com.dazn:id/web_view',
-    licencesWebView: 'com.dazn:id/licence_web_view',                // Software licences
+    helpTitle: 'com.dazn:id/title_tv',                               // Help (HelpActivity), native title
+    helpClose: 'com.dazn:id/close_btn',                              // native close button
+    // Not usable: web views lose their resource-id once the page loads (Chromium takes over the
+    // accessibility tree): com.dazn:id/web_view (Help), com.dazn:id/licence_web_view (licences).
     followingToolbar: 'com.dazn:id/managed_favourites_toolbar',     // Following
     followingAddMore: 'com.dazn:id/add_more',
     profileName: 'profilePageItemNAME',                              // Edit my profile (Compose test tags)

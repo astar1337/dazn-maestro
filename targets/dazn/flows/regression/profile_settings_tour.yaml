@@ -91,11 +91,12 @@ onFlowStart:
     timeout: 10000
 - takeScreenshot: reports/screenshots/${SHOT}/06-help-info
 
+# Help: check the native title + close button (the web view itself loses its id once loaded)
 - tapOn: ${output.sel.helpHelp}
 - extendedWaitUntil:
-    visible: { id: "${output.id.helpWebView}" }
+    visible: { id: "${output.id.helpTitle}", text: "${output.sel.helpHelp}" }
     timeout: 10000
-- assertVisible: { id: "${output.id.helpTitle}", text: "${output.sel.helpHelp}" }
+- assertVisible: { id: "${output.id.helpClose}" }
 - takeScreenshot: reports/screenshots/${SHOT}/06a-help
 - back
 - extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
@@ -115,10 +116,9 @@ onFlowStart:
 - back
 - extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }
 
+# Software licences: a bare web view with nothing native on it, so: the list has gone
 - tapOn: ${output.sel.helpLicences}
-- extendedWaitUntil:
-    visible: { id: "${output.id.licencesWebView}" }
-    timeout: 10000
+- extendedWaitUntil: { notVisible: "${output.sel.helpLicences}", timeout: 10000 }
 - takeScreenshot: reports/screenshots/${SHOT}/06d-software-licences
 - back
 - extendedWaitUntil: { visible: "${output.sel.helpLicences}", timeout: 10000 }

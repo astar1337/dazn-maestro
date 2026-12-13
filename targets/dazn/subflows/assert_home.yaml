@@ -8,9 +8,17 @@ appId: ${APP_ID}
       id: ${output.id.footerNav}
     timeout: 20000
 
-# Header: app bar with search and the profile avatar
+# Header: DAZN logo, search, profile avatar
 - assertVisible:
     id: ${output.id.homeHeader}
+# Logo: an ImageView with NO resource-id and NO content description (accessibility gap, raised
+# with the app team), so it is found by position: inside the header bar, left of search.
+# On this screen that is only the logo. Switch to its id/label once the app adds one.
+- assertVisible:
+    childOf:
+      id: ${output.id.homeHeader}
+    leftOf:
+      id: ${output.id.headerSearch}
 - assertVisible:
     id: ${output.id.headerSearch}
 - assertVisible:

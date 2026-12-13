@@ -75,12 +75,57 @@ TARGET=demo docker compose -f docker-compose.yml -f docker-compose.vpn.yml --env
 Maestro Studio does not read env files: create a Studio environment per target with the same
 variables, plus `APP_ID` (Android package name).
 
-## CI (`.github/workflows/e2e.yml`)
+## Reports and screenshots
 
-| Job | Trigger | Runs on |
+Every flow takes a screenshot after each step that changes the screen, into
+`reports/screenshots/<flow>/`. After a run, `tools/build_report.py` builds:
+
+- `reports/index.html`: every flow with its result and its screenshots in step order,
+  plus Maestro's own failure screenshots
+- `reports/summary.md`: a results table (CI shows it on the run page)
+
+Locally, open `reports/index.html` after `./run.sh`. In CI, download the
+`e2e-report-*` artifact from the run.
+
+### Demo suite (Sauce Labs My Demo App)
+
+| Tag | Flow | Covers |
 |---|---|---|
-| `demo-emulator` | every PR, or manual with target `demo` | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
-| `api` → `dazn-device` | manual with target `dazn` | GitHub cloud → your self-hosted Mac + phone |
+| smoke | `login` | valid login, menu switches to Log Out |
+| smoke | `catalog_browse` | product grid, product page name and price, back |
+| smoke | `add_to_cart` | quantity +1, add to cart, header badge, cart contents |
+| regression | `sort_products` | price ascending and name descending reorder the grid |
+| regression | `cart_remove` | removing the only item shows the empty cart |
+| regression | `checkout_complete` | signed-out checkout: login prompt, shipping, payment, review, order placed |
+| regression | `checkout_validation` | empty shipping form shows field errors and does not continue |
+| regression | `logout` | confirm dialog, logged-out message, menu shows Log In |
+| regression | `login_locked_out` | locked-out user is refused |
+| regression | `login_validation` | empty username / password errors |
+
+PRs that touch demo or shared code run demo smoke; the full suite runs nightly and on demand.
+
+## CI: three workflows
+
+| Workflow | Trigger | Time | Runs on |
+|---|---|---|---|
+| `pr-checks` | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
+| `demo-e2e` | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
+| `dazn-device` | manual only (`api` → `dazn-device`) | depends | GitHub cloud → your self-hosted Mac + phone |
+
+**`pr-checks`** is the gate. Run the same thing locally with `tools/pr_checks.sh`. It fails a PR when:
+
+| Check | Catches |
+|---|---|
+| Flow tree | a referenced flow/script is missing, or a flow has no commands (empty placeholder) |
+| Selectors | `${output.sel.X}` / `${output.id.X}` used in a flow but not defined, in **any** language block; invalid regexes |
+| YAML / JS / shell syntax | files that don't parse |
+| Executable bits | a script committed without `+x` (CI "Permission denied") |
+| Forbidden files | committed `env/*.env`, `docker/vpn/*.conf`, `.apk`/`.aab`/`.ipa`/keystores |
+| Credentials | a filled `EMAIL`/`PASSWORD`/`TOKEN` in a DAZN env template |
+| Env templates | a template missing `REGION`, `COUNTRY_CODE`, `LOCALE` or `ANDROID_APP_ID` |
+
+Make **only `pr-checks`** a required status check (Settings → Branches → branch protection on `main`).
+`demo-e2e` skips PRs that don't touch its files, and a skipped required check blocks the merge.
 
 Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE` (demo VPN).
 Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.

@@ -1,0 +1,40 @@
+# Checkout payment form is showing: fill card details (billing = shipping is ticked by
+# default) and continue to the order review. Test card data, not a real card.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.cardNumber}
+    timeout: 10000
+- tapOn:
+    id: ${output.id.cardName}
+- inputText: Rebecca Winter
+- tapOn:
+    id: ${output.id.cardNumber}
+- inputText: "3258125675687891"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: ${output.id.expiry}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.expiry}
+- inputText: "0329"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: ${output.id.securityCode}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.securityCode}
+- inputText: "123"
+- hideKeyboard
+- takeScreenshot: reports/screenshots/${SHOT}/checkout-2-payment
+- scrollUntilVisible:
+    element:
+      id: ${output.id.checkoutButton}
+      text: ${output.sel.reviewOrder}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.checkoutButton}
+    text: ${output.sel.reviewOrder}

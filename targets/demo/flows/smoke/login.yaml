@@ -3,6 +3,8 @@ name: "Demo smoke: valid login returns to catalog, signed in"
 tags:
   - smoke
   - login
+env:
+  SHOT: smoke-login
 onFlowStart:
   - runFlow: ../../subflows/bootstrap.yaml
 ---
@@ -14,8 +16,10 @@ onFlowStart:
       id: ${output.id.productsTitle}
       text: ${output.sel.productsTitle}
     timeout: 15000
+- takeScreenshot: reports/screenshots/${SHOT}/1-catalog-signed-in
 # Outcome 2: the session is really signed in: the menu now offers "Log Out"
 - tapOn:
     id: ${output.id.menu}
 - assertVisible: ${output.sel.logoutMenuItem}
 - assertNotVisible: ${output.sel.loginMenuItem}
+- takeScreenshot: reports/screenshots/${SHOT}/2-menu-shows-logout

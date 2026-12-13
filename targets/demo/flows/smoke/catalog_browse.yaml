@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: "Demo smoke: catalog lists products; product page shows name and price"
+tags:
+  - smoke
+  - catalog
+env:
+  SHOT: smoke-catalog-browse
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- assertVisible:
+    id: ${output.id.productTitle}
+- runFlow:
+    file: ../../subflows/open_product.yaml
+    env:
+      PRODUCT: ${output.sel.backpack}
+- assertVisible: ${output.sel.backpack}
+- assertVisible:
+    id: ${output.id.price}
+    text: ${output.sel.backpackPrice}
+- takeScreenshot: reports/screenshots/${SHOT}/1-backpack-name-and-price
+# Back to the catalog
+- back
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.productsTitle}
+      text: ${output.sel.productsTitle}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/2-back-on-catalog

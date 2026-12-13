@@ -1,0 +1,39 @@
+appId: ${APP_ID}
+name: "Demo smoke: add 2 of a product to the cart; badge and cart agree"
+tags:
+  - smoke
+  - cart
+env:
+  SHOT: smoke-add-to-cart
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow:
+    file: ../../subflows/open_product.yaml
+    env:
+      PRODUCT: ${output.sel.backpack}
+# Quantity 1 -> 2
+- tapOn:
+    id: ${output.id.plus}
+- assertVisible:
+    id: ${output.id.quantity}
+    text: "2"
+- takeScreenshot: reports/screenshots/${SHOT}/1-quantity-2
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.addToCart}
+# Header badge shows the new count
+- assertVisible:
+    id: ${output.id.cartBadge}
+    text: "2"
+- takeScreenshot: reports/screenshots/${SHOT}/2-badge-shows-2
+# Cart lists the product with the same count
+- runFlow: ../../subflows/open_cart.yaml
+- assertVisible:
+    id: ${output.id.productTitle}
+    text: ${output.sel.backpack}
+- assertVisible:
+    id: ${output.id.itemCount}
+    text: ${output.sel.twoItems}
+- takeScreenshot: reports/screenshots/${SHOT}/3-cart-has-2-backpacks

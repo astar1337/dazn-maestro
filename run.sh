@@ -76,11 +76,14 @@ else
 fi
 mkdir -p reports/frames "reports/debug/$RUN_ID"
 rm -f reports/frames/*.png
+rm -rf reports/screenshots reports/index.html   # fresh screenshots per run
 
 DEVICE_ARGS=()
 [[ -n "$DEVICE" ]] && DEVICE_ARGS=(--device "$DEVICE")
 
 echo "▶ target=$TARGET | $PLATFORM | region=$REGION (${COUNTRY_CODE:-?}) | $LABEL"
+mkdir -p reports/screenshots
+MARKER="$(mktemp)"   # screenshots newer than this belong to this run
 set +e
 # ${arr[@]+...} form: safe with set -u on macOS's bash 3.2
 maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test "${TARGET_PATHS[@]}" \
@@ -91,6 +94,28 @@ maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test "${TARGET_PATHS[@]}" \
   --debug-output "reports/debug/${RUN_ID}"
 STATUS=$?
 set -e
+
+# Flows save step screenshots to reports/screenshots/<flow>/<step>.png. Depending on the
+# Maestro version they land relative to the working directory or inside Maestro's own
+# output folders; gather any that went elsewhere so reports/ is complete either way.
+find "$HOME/.maestro" reports/debug -type f -name '*.png' -newer "$MARKER" 2>/dev/null |
+  while IFS= read -r f; do
+    case "$f" in
+      */reports/screenshots/*)
+        rel="${f##*/reports/screenshots/}"
+        mkdir -p "reports/screenshots/$(dirname "$rel")"
+        [ -e "reports/screenshots/$rel" ] || cp "$f" "reports/screenshots/$rel" ;;
+    esac
+  done
+rm -f "$MARKER"
+SHOTS=$(find reports/screenshots -type f -name '*.png' | wc -l | tr -d ' ')
+echo "📸 $SHOTS step screenshot(s) in reports/screenshots"
+
+# HTML report (needs python3: present locally and on CI runners, not in the Docker image;
+# CI builds it after the container exits)
+if command -v python3 >/dev/null 2>&1; then
+  python3 tools/build_report.py reports || true
+fi
 
 # Frame check runs for the pixels tag, or when --flow points at a pixels-tagged file
 if { [[ -z "$FLOW" ]] && [[ ",$TAGS," == *",pixels,"* ]]; } ||

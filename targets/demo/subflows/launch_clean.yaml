@@ -1,4 +1,4 @@
-# Fresh start, signed out. The app opens on the product catalog after its splash screen.
+# Fresh start, signed out, empty cart. The app opens on the product catalog after its splash.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -6,4 +6,6 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible:
       id: ${output.id.productsTitle}
+      text: ${output.sel.productsTitle}
     timeout: 30000
+- takeScreenshot: reports/screenshots/${SHOT}/launch-catalog

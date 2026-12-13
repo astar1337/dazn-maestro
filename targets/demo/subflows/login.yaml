@@ -4,12 +4,4 @@
 appId: ${APP_ID}
 ---
 - runFlow: open_login.yaml
-- tapOn:
-    id: ${output.id.username}
-- inputText: ${TEST_EMAIL}
-- tapOn:
-    id: ${output.id.password}
-- inputText: ${TEST_PASSWORD}
-- hideKeyboard
-- tapOn:
-    id: ${output.id.loginButton}
+- runFlow: fill_login.yaml

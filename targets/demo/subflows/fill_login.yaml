@@ -1,0 +1,14 @@
+# Login form is showing: fill TEST_EMAIL / TEST_PASSWORD and submit.
+# Used directly when checkout redirects a signed-out user to the login form.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${output.id.username}
+- inputText: ${TEST_EMAIL}
+- tapOn:
+    id: ${output.id.password}
+- inputText: ${TEST_PASSWORD}
+- hideKeyboard
+- takeScreenshot: reports/screenshots/${SHOT}/login-3-filled
+- tapOn:
+    id: ${output.id.loginButton}

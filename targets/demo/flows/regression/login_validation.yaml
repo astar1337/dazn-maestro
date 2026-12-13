@@ -3,6 +3,8 @@ name: "Demo regression: empty login fields show validation errors"
 tags:
   - regression
   - login
+env:
+  SHOT: regression-login-validation
 onFlowStart:
   - runFlow: ../../subflows/bootstrap.yaml
 ---
@@ -14,6 +16,7 @@ onFlowStart:
 - assertVisible:
     id: ${output.id.usernameError}
     text: ${output.sel.usernameRequired}
+- takeScreenshot: reports/screenshots/${SHOT}/1-username-required
 # Username only -> password error
 - tapOn:
     id: ${output.id.username}
@@ -24,3 +27,4 @@ onFlowStart:
 - assertVisible:
     id: ${output.id.passwordError}
     text: ${output.sel.passwordRequired}
+- takeScreenshot: reports/screenshots/${SHOT}/2-password-required

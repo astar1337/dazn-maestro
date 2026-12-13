@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: "Demo regression: removing the only item empties the cart"
+tags:
+  - regression
+  - cart
+env:
+  SHOT: regression-cart-remove
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow:
+    file: ../../subflows/open_product.yaml
+    env:
+      PRODUCT: ${output.sel.backpack}
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.addToCart}
+- runFlow: ../../subflows/open_cart.yaml
+- assertVisible:
+    id: ${output.id.productTitle}
+    text: ${output.sel.backpack}
+- tapOn:
+    id: ${output.id.removeItem}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.noItemsTitle}
+      text: ${output.sel.noItems}
+    timeout: 10000
+- assertNotVisible:
+    id: ${output.id.productTitle}
+    text: ${output.sel.backpack}
+- takeScreenshot: reports/screenshots/${SHOT}/1-cart-empty

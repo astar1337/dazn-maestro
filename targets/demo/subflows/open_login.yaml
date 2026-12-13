@@ -3,8 +3,10 @@ appId: ${APP_ID}
 ---
 - tapOn:
     id: ${output.id.menu}
+- takeScreenshot: reports/screenshots/${SHOT}/login-1-menu
 - tapOn: ${output.sel.loginMenuItem}
 - extendedWaitUntil:
     visible:
       id: ${output.id.loginButton}
     timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/login-2-form

@@ -1,0 +1,52 @@
+appId: ${APP_ID}
+name: "Demo regression: empty shipping form is rejected with field errors"
+tags:
+  - regression
+  - checkout
+env:
+  SHOT: regression-checkout-validation
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow:
+    file: ../../subflows/open_product.yaml
+    env:
+      PRODUCT: ${output.sel.backpack}
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.addToCart}
+- runFlow: ../../subflows/open_cart.yaml
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.proceedToCheckout}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.loginButton}
+    timeout: 10000
+- runFlow: ../../subflows/fill_login.yaml
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.fullName}
+    timeout: 15000
+- takeScreenshot: reports/screenshots/${SHOT}/1-empty-shipping-form
+
+# Submit with nothing filled in
+- scrollUntilVisible:
+    element:
+      id: ${output.id.checkoutButton}
+      text: ${output.sel.toPayment}
+    direction: DOWN
+- tapOn:
+    id: ${output.id.checkoutButton}
+    text: ${output.sel.toPayment}
+- scrollUntilVisible:
+    element:
+      id: ${output.id.fullNameError}
+      text: ${output.sel.fullNameRequired}
+    direction: UP
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/2-field-errors
+# Still on shipping: the payment form must not have opened
+- assertNotVisible:
+    id: ${output.id.cardNumber}

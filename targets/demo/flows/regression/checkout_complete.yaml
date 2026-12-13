@@ -1,0 +1,68 @@
+appId: ${APP_ID}
+name: "Demo regression: signed-out user checks out end to end"
+# The main purchase journey: catalog -> product -> cart -> login prompt -> shipping ->
+# payment -> review -> order placed -> back to shopping.
+tags:
+  - regression
+  - checkout
+env:
+  SHOT: regression-checkout-complete
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow:
+    file: ../../subflows/open_product.yaml
+    env:
+      PRODUCT: ${output.sel.backpack}
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.addToCart}
+- runFlow: ../../subflows/open_cart.yaml
+- tapOn:
+    id: ${output.id.addToCart}
+    text: ${output.sel.proceedToCheckout}
+
+# Signed out: checkout asks for login first, then continues to shipping
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.loginButton}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/1-login-required
+- runFlow: ../../subflows/fill_login.yaml
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.fullName}
+    timeout: 15000
+
+- runFlow: ../../subflows/fill_shipping.yaml
+- runFlow: ../../subflows/fill_payment.yaml
+
+# Review: the ordered product is listed, then place the order
+- scrollUntilVisible:
+    element:
+      id: ${output.id.checkoutButton}
+      text: ${output.sel.placeOrder}
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ${output.sel.backpack}
+- takeScreenshot: reports/screenshots/${SHOT}/2-review-order
+- tapOn:
+    id: ${output.id.checkoutButton}
+    text: ${output.sel.placeOrder}
+
+# Confirmation
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.completeTitle}
+      text: ${output.sel.checkoutComplete}
+    timeout: 15000
+- takeScreenshot: reports/screenshots/${SHOT}/3-checkout-complete
+- tapOn:
+    id: ${output.id.continueShopping}
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.productsTitle}
+      text: ${output.sel.productsTitle}
+    timeout: 10000
+- takeScreenshot: reports/screenshots/${SHOT}/4-back-to-catalog

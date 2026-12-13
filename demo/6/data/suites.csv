@@ -1,0 +1,4 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"Flow file: `targets/demo/flows/smoke/login.yaml`","60058","Demo smoke: valid login returns to catalog, signed in","demo","2026-12-13","passed","2026-12-13","","smoke","",""
+"Flow file: `targets/demo/flows/smoke/add_to_cart.yaml`","36267","Demo smoke: add 2 of a product to the cart; badge and cart agree","demo","2026-12-13","passed","2026-12-13","","smoke","",""
+"Flow file: `targets/demo/flows/smoke/catalog_browse.yaml`","26034","Demo smoke: catalog lists products; product page shows name and price","demo","2026-12-13","passed","2026-12-13","","smoke","",""

@@ -1,0 +1,146 @@
+# Reusable: turn a run's Allure results into an Allure report and publish it to GitHub Pages.
+# Called by demo-e2e and dazn-device after their test job. Not run on its own.
+#
+# Pages layout (gh-pages branch):
+#   /                       index of the latest report per target
+#   /<target>/<run>/        one Allure report per run (last KEEP runs kept)
+#   /<target>/latest/       redirects to the newest run
+#   /<target>/last-run      newest run number (where the next report takes its history/trends from)
+#
+# One-time setup: Settings -> Pages -> Source: Deploy from a branch -> gh-pages / (root).
+# GitHub Pages sites are PUBLIC on free plans, even for private repos on paid plans unless
+# you have Enterprise Cloud access control: everything published here is visible to anyone.
+
+name: publish-allure
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: "demo or dazn (folder on Pages)"
+        type: string
+        required: true
+      artifact:
+        description: "Artifact holding allure-results/"
+        type: string
+        required: true
+      keep:
+        description: "How many runs to keep per target"
+        type: number
+        default: 20
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One publisher at a time: both workflows push to the same branch
+    concurrency:
+      group: gh-pages-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      TARGET: ${{ inputs.target }}
+      KEEP: ${{ inputs.keep }}
+      RUN: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: run-results
+
+      - name: Find results
+        id: results
+        run: |
+          dir="$(find run-results -type d -name allure-results | head -1)"
+          if [[ -z "$dir" ]] || ! ls "$dir"/*-result.json >/dev/null 2>&1; then
+            echo "::warning::No Allure results in ${{ inputs.artifact }} (the run probably failed before any flow ran); nothing to publish"
+            echo "dir=" >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.results.outputs.dir != ''
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Check out gh-pages
+        if: steps.results.outputs.dir != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin gh-pages 2>/dev/null; then
+            git worktree add site FETCH_HEAD
+            git -C site checkout -B gh-pages
+          else
+            git worktree add --orphan -b gh-pages site   # first publish: new empty branch
+          fi
+          touch site/.nojekyll
+
+      - name: Generate report (with history from the previous run)
+        if: steps.results.outputs.dir != ''
+        run: |
+          results="${{ steps.results.outputs.dir }}"
+          last="$(cat "site/$TARGET/last-run" 2>/dev/null || true)"
+          if [[ -n "$last" && -d "site/$TARGET/$last/history" ]]; then
+            cp -r "site/$TARGET/$last/history" "$results/history"
+          fi
+          npx --yes allure-commandline@2 generate "$results" -o "site/$TARGET/$RUN" --clean
+
+      - name: Latest link, index, pruning
+        if: steps.results.outputs.dir != ''
+        run: |
+          echo "$RUN" > "site/$TARGET/last-run"
+          mkdir -p "site/$TARGET/latest"
+          printf '<!DOCTYPE html><meta http-equiv="refresh" content="0; url=../%s/"><a href="../%s/">Latest report</a>\n' "$RUN" "$RUN" \
+            > "site/$TARGET/latest/index.html"
+
+          # Keep the newest $KEEP run folders for this target
+          ls -1 "site/$TARGET" | grep -E '^[0-9]+$' | sort -n | head -n -"$KEEP" | while read -r old; do
+            rm -rf "site/$TARGET/$old"
+          done
+
+          # Root index: one line per target
+          {
+            echo '<!DOCTYPE html><meta charset="utf-8"><title>E2E reports</title>'
+            echo '<style>body{font:16px system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px}li{margin:8px 0}</style>'
+            echo '<h1>E2E reports</h1><ul>'
+            for t in site/*/; do
+              t="$(basename "$t")"; [[ -f "site/$t/last-run" ]] || continue
+              n="$(cat "site/$t/last-run")"
+              runs="$(ls -1 "site/$t" | grep -E '^[0-9]+$' | sort -rn | head -10 | sed "s|.*|<a href=\"$t/&/\">#&</a>|" | paste -sd ' ' -)"
+              echo "<li><b>$t</b>: <a href=\"$t/latest/\">latest (#$n)</a> · older: $runs</li>"
+            done
+            echo '</ul>'
+          } > site/index.html
+
+      - name: Push to gh-pages
+        if: steps.results.outputs.dir != ''
+        run: |
+          cd site
+          git add -A
+          git commit -qm "Allure report: $TARGET #$RUN" || { echo "nothing to commit"; exit 0; }
+          for i in 1 2 3; do
+            git push origin gh-pages && exit 0
+            echo "push rejected, retrying ($i)"; sleep $((i * 5))
+            git pull --rebase -X theirs origin gh-pages || true
+          done
+          exit 1
+
+      - name: Link in the run summary
+        if: steps.results.outputs.dir != ''
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"; repo="${GITHUB_REPOSITORY#*/}"
+          url="https://${owner,,}.github.io/${repo}/${TARGET}/${RUN}/"
+          {
+            echo "## 📊 Allure report ($TARGET)"
+            echo
+            echo "**[Open the report]($url)** · [all reports](https://${owner,,}.github.io/${repo}/)"
+            echo
+            echo "_Pages can take a minute to update after the push. If the link 404s, check Settings → Pages is set to the gh-pages branch._"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Allure report ($TARGET)::$url"

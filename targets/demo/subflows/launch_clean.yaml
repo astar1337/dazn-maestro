@@ -1,0 +1,9 @@
+# Fresh start, signed out. The app opens on the product catalog after its splash screen.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: ${output.id.productsTitle}
+    timeout: 30000

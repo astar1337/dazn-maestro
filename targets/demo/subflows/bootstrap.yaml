@@ -1,0 +1,21 @@
+# Demo bootstrap: runs in every demo flow's onFlowStart.
+# Shared config.js -> demo strings/selectors -> region gate (proves the VPN egress).
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../../../scripts/config.js
+    env:
+      REGION: ${REGION}
+      COUNTRY_CODE: ${COUNTRY_CODE}
+      LOCALE: ${LOCALE}
+      REGION_GATE: ${REGION_GATE}
+      GEO_URL: ${GEO_URL}
+      GEO_FIELD: ${GEO_FIELD}
+      TEST_EMAIL: ${TEST_EMAIL}
+      TEST_PASSWORD: ${TEST_PASSWORD}
+- runScript: ../scripts/strings.js
+- runScript: ../scripts/selectors.js
+- runFlow:
+    when:
+      true: ${output.cfg.regionGate}
+    file: ../../../subflows/assert_region.yaml

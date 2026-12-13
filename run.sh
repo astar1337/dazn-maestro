@@ -1,62 +1,70 @@
 #!/usr/bin/env bash
-# Single entry point for local, Docker and CI runs.
-#   ./run.sh --platform android --region de --tags smoke
-#   ./run.sh --platform ios --region uk --tags smoke,regression --device <UDID>
-#   ./run.sh --platform android --region pl --flow flows/smoke/sign_in.yaml
+# Single entry point for local, Docker and CI runs. One framework, several app targets.
+#   ./run.sh --target dazn --platform android --region pl --tags smoke
+#   ./run.sh --target demo --platform android --region de --tags smoke,regression
+#   ./run.sh --target dazn --region pl --flow targets/dazn/flows/smoke/sign_in.yaml
+#   ./run.sh --target demo --region de --device emulator-5554
 set -euo pipefail
 cd "$(dirname "$0")"
 
+TARGET=dazn
 PLATFORM=android
-REGION=de
+REGION=pl
 TAGS=smoke
 DEVICE=""
 FLOW=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --target)   TARGET="$2";   shift 2 ;;
     --platform) PLATFORM="$2"; shift 2 ;;
     --region)   REGION="$2";   shift 2 ;;
     --tags)     TAGS="$2";     shift 2 ;;
     --device)   DEVICE="$2";   shift 2 ;;
     --flow)     FLOW="$2";     shift 2 ;;
-    -h|--help)  sed -n '2,6p' "$0"; exit 0 ;;
+    -h|--help)  sed -n '2,7p' "$0"; exit 0 ;;
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
   esac
 done
 
-ENV_FILE="env/${REGION}.env"
-[[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE (copy env/${REGION}.env.example)" >&2; exit 2; }
+FLOWS_DIR="targets/${TARGET}/flows"
+[[ -d "$FLOWS_DIR" ]] || { echo "Unknown target '$TARGET' (no $FLOWS_DIR). Targets: $(ls targets | tr '\n' ' ')" >&2; exit 2; }
+
+ENV_FILE="env/${TARGET}-${REGION}.env"
+[[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE (copy env/${TARGET}-${REGION}.env.example)" >&2; exit 2; }
 set -a; source "$ENV_FILE"; set +a
 
 case "$PLATFORM" in
-  android) APP_ID="$ANDROID_APP_ID"; EXCLUDE="flaky" ;;
-  ios)     APP_ID="$IOS_APP_ID";     EXCLUDE="flaky,android-only" ;;
+  android) APP_ID="${ANDROID_APP_ID:-}"; EXCLUDE="flaky" ;;
+  ios)     APP_ID="${IOS_APP_ID:-}";     EXCLUDE="flaky,android-only" ;;
   *) echo "--platform must be android or ios" >&2; exit 2 ;;
 esac
+[[ -n "$APP_ID" ]] || { echo "No app id for $PLATFORM in $ENV_FILE" >&2; exit 2; }
 
 # Pixel checks are opt-in: only run when explicitly tagged
 [[ ",$TAGS," == *",pixels,"* ]] || EXCLUDE="$EXCLUDE,pixels"
 
-# Every var the flows may reference. Unset ones are passed empty on purpose.
+# Every var any target's flows may reference. Unset ones are passed empty on purpose.
 VARS=(REGION COUNTRY_CODE LOCALE REGION_GATE GEO_URL GEO_FIELD
-      DAZN_EMAIL DAZN_PASSWORD TEST_EVENT_DEEPLINK TEST_VOD_DEEPLINK
-      TEST_CLEAR_CONTENT_DEEPLINK SEARCH_TERM
+      TEST_EMAIL TEST_PASSWORD LOCKED_OUT_EMAIL
+      TEST_EVENT_DEEPLINK TEST_VOD_DEEPLINK TEST_CLEAR_CONTENT_DEEPLINK SEARCH_TERM
       API_BASE AUTH_PATH TOKEN_FIELD ENTITLEMENTS_PATH ENTITLED_FIELD
       RAILS_PATH RAIL_TITLE_FIELD)
 ENV_ARGS=(-e "APP_ID=$APP_ID")
 for v in "${VARS[@]}"; do ENV_ARGS+=(-e "$v=${!v:-}"); done
 
-RUN_ID="${PLATFORM}-${REGION}"
+RUN_ID="${TARGET}-${PLATFORM}-${REGION}"
 
-# --flow runs one file and ignores tags; otherwise run the whole workspace filtered by tags
+# --flow runs one file and ignores tags; otherwise run the target's workspace filtered by tags
 if [[ -n "$FLOW" ]]; then
   [[ -f "$FLOW" ]] || { echo "Flow not found: $FLOW" >&2; exit 2; }
-  TARGET=("$FLOW")
+  [[ "$FLOW" == targets/${TARGET}/* ]] || { echo "Flow $FLOW does not belong to target '$TARGET'" >&2; exit 2; }
+  TARGET_PATHS=("$FLOW")
   FILTER_ARGS=()
   RUN_ID="${RUN_ID}-$(basename "$FLOW" .yaml)"
   LABEL="flow=$FLOW"
 else
-  TARGET=(flows)
+  TARGET_PATHS=("$FLOWS_DIR")
   FILTER_ARGS=(--include-tags "$TAGS" --exclude-tags "$EXCLUDE")
   LABEL="tags=$TAGS | exclude=$EXCLUDE"
 fi
@@ -66,10 +74,10 @@ rm -f reports/frames/*.png
 DEVICE_ARGS=()
 [[ -n "$DEVICE" ]] && DEVICE_ARGS=(--device "$DEVICE")
 
-echo "▶ $PLATFORM | region=$REGION ($COUNTRY_CODE) | $LABEL"
+echo "▶ target=$TARGET | $PLATFORM | region=$REGION (${COUNTRY_CODE:-?}) | $LABEL"
 set +e
 # ${arr[@]+...} form: safe with set -u on macOS's bash 3.2
-maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test "${TARGET[@]}" \
+maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test "${TARGET_PATHS[@]}" \
   "${ENV_ARGS[@]}" \
   ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"} \
   --format junit \

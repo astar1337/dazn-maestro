@@ -1,126 +1,103 @@
 # dazn-maestro
 
-Maestro E2E framework for the DAZN native apps (Android + iOS), with:
-- per-market runs (region gate, region-matched accounts, locale strings)
-- optional API layer: in-flow preconditions and cross-checks, plus standalone contract tests
-- DRM-safe playback checks (elapsed time), with an opt-in pixel check for non-DRM content
-- Android in Docker behind a WireGuard VPN sidecar; iOS on macOS
+A Maestro E2E framework that runs **two app targets on two kinds of infrastructure**:
 
-> **Status: scaffold.** The structure, runner, Docker and CI are complete. Every
-> selector, deep link and API endpoint is a placeholder until verified against
-> the real app (see *First-time setup*). Nothing here was run against DAZN.
+| Target | App | Where it runs | Why |
+|---|---|---|---|
+| `dazn` | DAZN store app (Android) | **Real phone** via a self-hosted GitHub runner | The store build is app-sealed: it detects emulators and kills itself |
+| `demo` | [Sauce Labs My Demo App](https://github.com/saucelabs/my-demo-app-android) | **GitHub cloud**: Docker + Android emulator (+ WireGuard VPN) | Not sealed, no native code: runs on x86 emulators, so it exercises the full cloud pipeline |
+
+Both share one runner (`run.sh`), one config layer (`scripts/config.js`), the region gate and the
+reporting. Each target owns its flows, subflows, UI strings and selectors.
+
+## Why two targets
+
+The DAZN Android store build installs on cloud emulators and then dies within seconds: app-sealing
+runtime protection detects the emulator. That was diagnosed from `install-multiple` → launch →
+process gone (see the git history of `apk-check.yml`). So:
+
+- **DAZN** tests run where the app really works: a physical phone.
+- **The demo app** shows the parts DAZN can't: containerised emulators, VPN egress per market,
+  and a region gate, on every PR, without anyone's hardware.
+
+The demo app's content does not change by region, so the VPN there proves the **infrastructure**
+(traffic exits in the chosen country, the gate passes), not region-specific app behaviour.
 
 ## Layout
 
 ```
-flows/            config.yaml (workspace root) + smoke/ and regression/ flows
-subflows/         bootstrap (env -> cfg, strings, selectors, region gate), launch, login, ...
-platform/         android/ and ios/ specifics (system dialogs, back navigation)
-scripts/          GraalJS for runScript: config, strings, selectors, playback, api/*
-api/              Playwright contract tests (no device), run first in CI
-env/              <region>.env.example templates -> copy to <region>.env (gitignored)
-docker/           maestro image + entrypoint, vpn/ WireGuard templates
-tools/            frame_check.sh (pixels), logcat_player_state.sh (optional signal)
-run.sh            single entry point: --platform --region --tags --device
-docker-compose.yml  vpn + android emulator + maestro (Linux + KVM)
-.github/workflows/e2e.yml  api -> android -> ios
+targets/
+├── dazn/
+│   ├── flows/            config.yaml (workspace), smoke/, regression/
+│   ├── subflows/         bootstrap (config → strings → selectors), launch, login, ...
+│   ├── platform/         android/ and ios/ specifics
+│   └── scripts/          strings.js (UI copy per language), selectors.js (output.sel / output.id)
+└── demo/
+    ├── flows/            smoke/login, regression/login_locked_out, regression/login_validation
+    ├── subflows/         bootstrap (+ region gate), launch_clean, open_login, login
+    └── scripts/          strings.js, selectors.js (IDs and copy taken from the app's source)
+scripts/                  shared: config.js (env → output.cfg), playback.js, api/*.js
+subflows/assert_region.yaml   shared region gate
+env/<target>-<region>.env.example   committed templates; your real copies are gitignored
+api/                      DAZN API contract tests (Playwright), skip until endpoints are configured
+docker-compose.yml        emulator + Maestro;  docker-compose.vpn.yml adds the WireGuard overlay
+tools/                    write_env.sh (CI env files), fetch_demo_app.sh, frame_check.sh, ...
 ```
 
-## How it fits together
+Inside a target, a flow's `../../subflows/x.yaml` resolves to that target's own subflows, so the
+two targets cannot accidentally share app-specific steps.
 
-1. `run.sh --region de` loads `env/de.env` and passes every variable to Maestro with `-e`.
-2. Every flow's `onFlowStart` runs `subflows/bootstrap.yaml`:
-   - `scripts/config.js` maps env into `output.cfg` (the only place env is read)
-   - `scripts/strings.js` loads the locale's UI copy into `output.str`
-   - `scripts/selectors.js` builds `output.sel` per platform. **Flows only use `output.sel.*`.**
-   - the region gate checks the exit country and fails fast if the VPN is wrong
-3. Flows are structural: "a rail exists", "time advances", never "event X is on".
-   Content changes by geo and by day.
+### Selector convention (both targets)
 
-## First-time setup
+- `output.sel.<name>`: **text** selectors (regex), from the target's `strings.js`, change per language
+- `output.id.<name>`: **ID** selectors (resource-id / accessibility id), same in every language
 
-1. **Env:** `cp env/de.env.example env/de.env` and fill in the account, app IDs and deep links.
-   Use a test account **registered in that country**. Under EU portability, a PL account
-   on a DE IP gets the PL catalogue.
-2. **Selectors:** start the app, run `maestro studio` (or `maestro hierarchy`) and fix
-   every value in `scripts/strings.js`. They are educated guesses. If you get builds
-   with testIDs or accessibility IDs, put them in the platform blocks of
-   `scripts/selectors.js` and switch the affected flows to `id:` selectors.
-3. **Deep links:** capture a real share link or intent for an event, a VOD and
-   (optionally) a non-DRM clip.
-4. **API (optional):** proxy the app through Charles or mitmproxy and fill in `API_BASE`,
-   `AUTH_PATH`, `TOKEN_FIELD` and the rest. Adapt the request body in
-   `scripts/api/auth.js` and `api/tests/helpers.ts`. Replace the placeholder schemas in
-   `api/schemas/`. While `API_BASE` is empty, API steps are skipped, not failed.
+Flows only reference names, never raw strings. Prefer an ID whenever a readable one exists.
 
-## Running
+## Running locally
 
 ```bash
-# Local Android (emulator or device already running, app installed)
-./run.sh --platform android --region de --tags smoke
+# DAZN on your phone (app installed from the Play Store)
+cp env/dazn-pl.env.example env/dazn-pl.env      # fill in TEST_EMAIL / TEST_PASSWORD
+./run.sh --target dazn --region pl --tags smoke
+./run.sh --target dazn --region pl --flow targets/dazn/flows/smoke/sign_in.yaml
 
-# Local iOS (needs a SIMULATOR .app build: App Store IPAs won't install on simulators)
-./run.sh --platform ios --region de --tags smoke --device <SIM_UDID>
+# Demo app on any emulator or phone
+cp env/demo-de.env.example env/demo-de.env      # test users are public, nothing to fill in
+tools/fetch_demo_app.sh && adb install -r apps/demo/app.apk
+REGION_GATE=off ./run.sh --target demo --region de --tags smoke,regression   # gate off: you're not in DE
 
-# Regression, including the opt-in pixel check (non-DRM content only)
-./run.sh --platform android --region de --tags regression,pixels
-
-# Android in Docker behind a DE VPN (Linux host with /dev/kvm)
-cp docker/vpn/de.conf.example docker/vpn/de.conf   # fill in
-mkdir -p apps && cp /path/to/dazn.apk apps/dazn.apk
-docker compose --env-file env/de.env up --build --abort-on-container-exit --exit-code-from maestro
-# watch the emulator: http://localhost:6080
-
-# API contract tests
-cd api && npm install && set -a && source ../env/de.env && set +a && npx playwright test
+# Demo app in Docker (Linux host with /dev/kvm), optionally behind a DE VPN
+TARGET=demo docker compose --env-file env/demo-de.env up --build --abort-on-container-exit --exit-code-from maestro
+TARGET=demo docker compose -f docker-compose.yml -f docker-compose.vpn.yml --env-file env/demo-de.env up ...
 ```
 
-Reports go to `reports/`: JUnit per platform and region, Maestro debug output
-(screenshots and logs per command), and frames for the pixel check.
+Maestro Studio does not read env files: create a Studio environment per target with the same
+variables, plus `APP_ID` (Android package name).
 
-## Tags
+## CI (`.github/workflows/e2e.yml`)
 
-| tag | meaning | default |
+| Job | Trigger | Runs on |
 |---|---|---|
-| `smoke` | every PR | included via `--tags smoke` |
-| `regression` | nightly | |
-| `pixels` | screenshot motion check, non-DRM content only | excluded unless in `--tags` |
-| `android-only` | e.g. airplane mode | excluded on iOS |
-| `flaky` | quarantine | always excluded (`flows/config.yaml`) |
+| `demo-emulator` | every PR, or manual with target `demo` | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
+| `api` → `dazn-device` | manual with target `dazn` | GitHub cloud → your self-hosted Mac + phone |
 
-## Playback: why not pixels
+Secrets: `DAZN_EMAIL`, `DAZN_PASSWORD` (DAZN test account), optional `WG_CONF_DE` (demo VPN).
+Without the VPN secret the demo job still runs, with a warning, and switches the region gate off.
 
-Widevine L1 and FairPlay render to secure surfaces, which every screenshot API
-(Maestro, `adb screencap`, XCUITest) returns as black. A working and a broken
-player look the same. `subflows/assert_playing.yaml` reads the elapsed-time label
-twice, six seconds apart, and asserts that it advanced. Use VOD or catch-up content:
-live streams often have no elapsed label. `@pixels` + `tools/frame_check.sh` checks
-for non-black and changing frames, and only makes sense for unprotected content or
-debug builds without `FLAG_SECURE`.
+**Self-hosted runner:** Settings → Actions → Runners → New self-hosted runner (macOS). Keep the
+phone plugged in and unlocked. Only use self-hosted runners on a **private** repository: on a
+public one, anyone opening a PR can run code on your Mac.
 
-## Known limits (read before promising coverage)
+## Known limits
 
-- **iOS real devices:** not officially supported by Maestro. Simulators need a simulator
-  `.app` build. For real iPhones, use a device cloud (BrowserStack, TestingBot) with an IPA
-  you're allowed to upload.
-- **Emulators:** DAZN may block or degrade playback on emulators (Widevine L3,
-  emulator/root detection). Playback flows are most trustworthy on real devices.
-- **VPN detection:** commercial VPN ranges get blocked. If the region gate passes but the
-  app shows a VPN error, the exit is detected.
-- **Region gate and VPN apps:** the geo check runs from the Maestro host. With a VPN
-  *app* on a real device, the host and device exit differently: set `REGION_GATE=off`.
-- **Credentials in logs:** `inputText` values can appear in Maestro debug output. Keep
-  `reports/` out of public artifacts, or use throwaway test accounts.
-- **Terms:** getting around geo restrictions breaches DAZN's consumer terms. Use company
-  test accounts with approval.
-
-## Verify on first run
-
-These parts depend on tool or app details this scaffold couldn't check:
-- `ANDROID_APP_ID` / `IOS_APP_ID`
-- all of `scripts/strings.js`
-- the locale switch in `docker/maestro/entrypoint.sh` (needs a rootable google_apis image)
-- `budtmo/docker-android` tag and env names, the WireGuard `PostUp` route for noVNC
-- `wg-quick` on GitHub macOS runners
-- Maestro flags `--debug-output` and top-level `--device` against your installed CLI version
-  (`maestro --help`). Pinned in Docker: `MAESTRO_VERSION=2.13.0`.
+- **DAZN on emulators/device clouds:** not possible with the sealed store build. A QA build with
+  sealing disabled would be needed.
+- **iOS:** needs a simulator `.app` build; no iOS job until one exists.
+- **Selectors (DAZN):** text values in `targets/dazn/scripts/strings.js` beyond the login screen
+  are still unverified guesses.
+- **Docker emulator image:** `budtmo/docker-android` tag and its adb port are verified on first run.
+- **Credentials in logs:** `inputText` values can appear in Maestro debug output. Keep `reports/`
+  private.
+- **Terms:** the DAZN target is a personal portfolio project. Keep the repo private, use an account
+  you are entitled to use, and never publish DAZN's APK.

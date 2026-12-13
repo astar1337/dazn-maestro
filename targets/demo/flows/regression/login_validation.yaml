@@ -1,0 +1,26 @@
+appId: ${APP_ID}
+name: "Demo regression: empty login fields show validation errors"
+tags:
+  - regression
+  - login
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow: ../../subflows/open_login.yaml
+# Nothing entered -> username error
+- tapOn:
+    id: ${output.id.loginButton}
+- assertVisible:
+    id: ${output.id.usernameError}
+    text: ${output.sel.usernameRequired}
+# Username only -> password error
+- tapOn:
+    id: ${output.id.username}
+- inputText: ${TEST_EMAIL}
+- hideKeyboard
+- tapOn:
+    id: ${output.id.loginButton}
+- assertVisible:
+    id: ${output.id.passwordError}
+    text: ${output.sel.passwordRequired}

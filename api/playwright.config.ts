@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 // Env comes from env/<region>.env, exported by the caller:
-//   set -a; source ../env/de.env; set +a; npm test
+//   set -a; source ../env/dazn-pl.env; set +a; npm test
 export default defineConfig({
   testDir: './tests',
   timeout: 30_000,

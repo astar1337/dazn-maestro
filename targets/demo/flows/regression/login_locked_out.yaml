@@ -1,0 +1,19 @@
+appId: ${APP_ID}
+name: "Demo regression: locked-out user is refused"
+tags:
+  - regression
+  - login
+onFlowStart:
+  - runFlow: ../../subflows/bootstrap.yaml
+---
+- runFlow: ../../subflows/launch_clean.yaml
+- runFlow:
+    file: ../../subflows/login.yaml
+    env:
+      TEST_EMAIL: ${LOCKED_OUT_EMAIL}
+- assertVisible:
+    id: ${output.id.passwordError}
+    text: ${output.sel.lockedOut}
+# Still on the login form, not signed in
+- assertVisible:
+    id: ${output.id.loginButton}

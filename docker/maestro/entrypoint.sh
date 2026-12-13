@@ -2,7 +2,8 @@
 # Runs inside the maestro container: wait for emulator, set locale, install app, run.
 set -euo pipefail
 cd /work
-set -a; source "env/${REGION}.env"; set +a
+TARGET="${TARGET:-demo}"
+set -a; source "env/${TARGET}-${REGION}.env"; set +a
 
 SERIAL="localhost:5555"   # android container shares this network namespace
 
@@ -23,11 +24,11 @@ boot_wait() {
 boot_wait
 echo "✅ emulator booted"
 
-# Locale: de_DE -> de-DE. Needs a rootable (google_apis) image.
+# Locale: de_DE -> de-DE. Needs a rootable (google_apis) image. Skipped when already right.
 WANT_LOCALE="${LOCALE//_/-}"
 CUR_LOCALE="$(adb -s "$SERIAL" shell getprop persist.sys.locale | tr -d '\r')"
-if [[ "$CUR_LOCALE" != "$WANT_LOCALE" ]]; then
-  echo "🌍 setting locale $WANT_LOCALE"
+if [[ -n "$WANT_LOCALE" && "$CUR_LOCALE" != "$WANT_LOCALE" ]]; then
+  echo "🌍 setting locale $WANT_LOCALE (was '${CUR_LOCALE:-default}')"
   adb -s "$SERIAL" root >/dev/null 2>&1 || true
   sleep 3
   adb connect "$SERIAL" >/dev/null 2>&1 || true
@@ -36,11 +37,15 @@ if [[ "$CUR_LOCALE" != "$WANT_LOCALE" ]]; then
   boot_wait
 fi
 
-if [[ -f /apps/dazn.apk ]]; then
-  echo "📦 installing app"
-  adb -s "$SERIAL" install -r -g /apps/dazn.apk
+# Install whatever is mounted at /apps/app: one APK, or base + split APKs together.
+shopt -s nullglob
+APKS=(/apps/app/*.apk)
+if [[ ${#APKS[@]} -gt 0 ]]; then
+  echo "📦 installing ${#APKS[@]} APK(s): ${APKS[*]##*/}"
+  adb -s "$SERIAL" install-multiple -r -g "${APKS[@]}"
 else
-  echo "⚠️  /apps/dazn.apk not mounted; assuming the app is already installed"
+  echo "⚠️  no APKs mounted at /apps/app; assuming the app is already installed"
 fi
 
-exec ./run.sh --platform android --region "$REGION" --tags "${TAGS:-smoke}" --device "$SERIAL"
+exec ./run.sh --target "$TARGET" --platform android --region "$REGION" \
+  --tags "${TAGS:-smoke}" --device "$SERIAL" ${FLOW:+--flow "$FLOW"}

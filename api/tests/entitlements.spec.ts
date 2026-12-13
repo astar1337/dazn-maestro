@@ -14,7 +14,7 @@ test.describe('entitlements', () => {
     expectSchema('entitlements', body);
     const value = getPath(body, env('ENTITLED_FIELD'));
     const entitled = Array.isArray(value) ? value.length > 0 : Boolean(value);
-    expect(entitled, `TEST DATA: ${env('DAZN_EMAIL')} not entitled; fix the account`).toBe(true);
+    expect(entitled, `TEST DATA: ${env('TEST_EMAIL')} not entitled; fix the account`).toBe(true);
   });
 
   test('no token is rejected', async ({ request }) => {

@@ -1,0 +1,27 @@
+# Overlay: route the emulator and Maestro through a WireGuard exit in the target market.
+# Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.vpn.yml --env-file env/demo-de.env up ...
+# Maestro shares the same egress as the device, so the region gate checks the device's real exit.
+
+services:
+  vpn:
+    image: lscr.io/linuxserver/wireguard:latest
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - ${VPN_CONF:?set VPN_CONF in the env file}:/config/wg_confs/wg0.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wg show wg0 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  android:
+    network_mode: "service:vpn"
+    depends_on:
+      vpn:
+        condition: service_healthy
+
+  maestro:
+    network_mode: "service:vpn"

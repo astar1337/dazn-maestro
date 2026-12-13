@@ -1,43 +1,103 @@
-# API contract -> Android (Docker + VPN) -> iOS (macOS + host VPN)
-# A red API stage stops both device stages.
+# One framework, two app targets, two kinds of infrastructure:
+#
+#   demo-emulator  Sauce Labs My Demo App on GitHub's cloud: Docker + emulator (+ WireGuard VPN).
+#                  Not app-sealed, so it runs on emulators. Runs on every PR.
+#   dazn-device    DAZN store app on a real phone via a self-hosted runner (your Mac + phone).
+#                  DAZN is app-sealed and kills itself on emulators. Manual runs only.
+#   api            DAZN API contract tests (skip themselves until endpoints are configured).
 #
 # Repo secrets:
-#   DAZN_EMAIL / DAZN_PASSWORD   one test account for all regions
-#                                (optional per-region override: DAZN_EMAIL_<REGION> / DAZN_PASSWORD_<REGION>)
-#   WG_CONF_<REGION>             contents of docker/vpn/<region>.conf (CI runners are not in your market)
-#   DAZN_APK_URL                 URL to the Android APK
-#   IOS_APP_URL                  URL to a zipped *simulator* .app build
-# Everything non-secret comes from the committed env/<region>.env.example.
+#   DAZN_EMAIL / DAZN_PASSWORD   DAZN test account (optional per-region: DAZN_EMAIL_<REGION>)
+#   WG_CONF_<REGION>             WireGuard config for the demo job's region (optional: without it
+#                                the demo runs without VPN and the region gate is switched off)
+# Non-secret settings come from the committed env/<target>-<region>.env.example templates.
 
 name: e2e
 
 on:
-  # Manual only until APK/VPN/simulator-build secrets exist. Then re-enable:
-  # pull_request:
-  # schedule:
-  #   - cron: "17 1 * * *"
+  pull_request:
   workflow_dispatch:
     inputs:
-      region:
-        description: "Region (pl, de, uk)"
+      targets:
+        description: "Which targets to run"
+        type: choice
+        default: "demo"
+        options:
+          - "demo"
+          - "dazn"
+          - "demo+dazn"
+      demo_region:
+        description: "Demo region (needs env/demo-<region>.env.example)"
+        default: "de"
+      dazn_region:
+        description: "DAZN region (needs env/dazn-<region>.env.example)"
         default: "pl"
       tags:
         description: "Tags (comma-separated)"
         default: "smoke"
       flow:
-        description: "Single flow (overrides tags)"
-        type: choice
-        default: "all (use tags)"
-        options:
-          - "all (use tags)"
-          - flows/smoke/sign_in.yaml 
+        description: "Optional single flow, e.g. targets/demo/flows/smoke/login.yaml (only applies to its own target)"
+        default: ""
 
 env:
-  REGION: ${{ inputs.region || 'pl' }}
-  TAGS: ${{ github.event_name == 'schedule' && 'smoke,regression' || inputs.tags || 'smoke' }}
+  TAGS: ${{ inputs.tags || 'smoke' }}
+  FLOW: ${{ inputs.flow || '' }}
+  DEMO_REGION: ${{ inputs.demo_region || 'de' }}
+  DAZN_REGION: ${{ inputs.dazn_region || 'pl' }}
 
 jobs:
+  demo-emulator:
+    if: github.event_name == 'pull_request' || contains(inputs.targets, 'demo')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build env file (public demo users, no secrets needed)
+        run: tools/write_env.sh "demo-${DEMO_REGION}"
+
+      - name: Download demo app APK from its public release
+        run: tools/fetch_demo_app.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: VPN config (optional)
+        id: vpn
+        run: |
+          if [[ -n "$WG_CONF" ]]; then
+            printf '%s\n' "$WG_CONF" > "docker/vpn/${DEMO_REGION}.conf"
+            echo "VPN_CONF=./docker/vpn/${DEMO_REGION}.conf" >> "env/demo-${DEMO_REGION}.env"
+            echo "files=-f docker-compose.yml -f docker-compose.vpn.yml" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No WG_CONF_${DEMO_REGION^^} secret: running without VPN, region gate off (runner is not in ${DEMO_REGION^^})"
+            echo "REGION_GATE=off" >> "env/demo-${DEMO_REGION}.env"
+            echo "files=-f docker-compose.yml" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.demo_region || 'de')] }}
+
+      - name: Run (Docker emulator)
+        run: |
+          [[ "$FLOW" == targets/demo/* ]] || FLOW=""
+          export TARGET=demo FLOW
+          docker compose ${{ steps.vpn.outputs.files }} --env-file "env/demo-${DEMO_REGION}.env" \
+            up --build --abort-on-container-exit --exit-code-from maestro
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-demo-${{ env.DEMO_REGION }}
+          path: reports/
+
   api:
+    if: github.event_name == 'workflow_dispatch' && contains(inputs.targets, 'dazn')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,15 +105,15 @@ jobs:
         with:
           node-version: 22
       - name: Build env file
-        run: tools/write_env.sh "$REGION"
+        run: tools/write_env.sh "dazn-${DAZN_REGION}"
         env:
-          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
-          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
+          TEST_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_EMAIL }}
+          TEST_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_PASSWORD }}
       - name: Contract tests
         working-directory: api
         run: |
           npm install
-          set -a; source "../env/${REGION}.env"; set +a
+          set -a; source "../env/dazn-${DAZN_REGION}.env"; set +a
           npx playwright test
       - uses: actions/upload-artifact@v4
         if: always()
@@ -61,83 +121,26 @@ jobs:
           name: reports-api
           path: reports/
 
-  android:
+  dazn-device:
     needs: api
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    if: github.event_name == 'workflow_dispatch' && contains(inputs.targets, 'dazn')
+    # Your Mac with the phone plugged in, unlocked, DAZN installed from the Play Store.
+    # Self-hosted runners must only be used on a PRIVATE repo.
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Build env file, VPN config, APK
-        run: |
-          tools/write_env.sh "$REGION"
-          printf '%s\n' "$WG_CONF" > "docker/vpn/${REGION}.conf"
-          mkdir -p apps && curl -fsSL "$DAZN_APK_URL" -o apps/dazn.apk
+      - name: Build env file
+        run: tools/write_env.sh "dazn-${DAZN_REGION}"
         env:
-          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
-          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
-          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'pl')] }}
-          DAZN_APK_URL: ${{ secrets.DAZN_APK_URL }}
-      - name: Run (Docker + VPN)
+          TEST_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_EMAIL }}
+          TEST_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.dazn_region || 'pl')] || secrets.DAZN_PASSWORD }}
+      - name: Run on the connected phone
         run: |
-          docker compose --env-file "env/${REGION}.env" up --build \
-            --abort-on-container-exit --exit-code-from maestro
+          [[ "$FLOW" == targets/dazn/* ]] || FLOW=""
+          ./run.sh --target dazn --platform android --region "$DAZN_REGION" --tags "$TAGS" ${FLOW:+--flow "$FLOW"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reports-android-${{ env.REGION }}
-          path: reports/
-
-  ios:
-    needs: api
-    runs-on: macos-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Install Maestro + WireGuard
-        run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-          brew install wireguard-tools bash
-      - name: Build env file, bring VPN up (host-level; simulator uses host network)
-        run: |
-          tools/write_env.sh "$REGION"
-          printf '%s\n' "$WG_CONF" > "/tmp/${REGION}.conf"
-          sudo wg-quick up "/tmp/${REGION}.conf"
-        env:
-          DAZN_EMAIL: ${{ secrets[format('DAZN_EMAIL_{0}', inputs.region || 'pl')] || secrets.DAZN_EMAIL }}
-          DAZN_PASSWORD: ${{ secrets[format('DAZN_PASSWORD_{0}', inputs.region || 'pl')] || secrets.DAZN_PASSWORD }}
-          WG_CONF: ${{ secrets[format('WG_CONF_{0}', inputs.region || 'pl')] }}
-      - name: Boot simulator with region locale, install app
-        run: |
-          set -a; source "env/${REGION}.env"; set +a
-          UDID=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$UDID"
-          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array "${LOCALE%%_*}"
-          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale -string "$LOCALE"
-          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID"
-          curl -fsSL "$IOS_APP_URL" -o /tmp/app.zip && unzip -q /tmp/app.zip -d /tmp/app
-          xcrun simctl install "$UDID" "$(find /tmp/app -name '*.app' -maxdepth 2 | head -n1)"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-        env:
-          IOS_APP_URL: ${{ secrets.IOS_APP_URL }}
-      - name: Run
-        run: ./run.sh --platform ios --region "$REGION" --tags "$TAGS" --device "$UDID"
-      - name: VPN down
-        if: always()
-        run: sudo wg-quick down "/tmp/${REGION}.conf" || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reports-ios-${{ env.REGION }}
+          name: reports-dazn-${{ env.DAZN_REGION }}
           path: reports/

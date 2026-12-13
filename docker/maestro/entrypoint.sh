@@ -27,6 +27,9 @@ echo "✅ emulator booted"
 # Locale: de_DE -> de-DE. Needs a rootable (google_apis) image. Skipped when already right.
 WANT_LOCALE="${LOCALE//_/-}"
 CUR_LOCALE="$(adb -s "$SERIAL" shell getprop persist.sys.locale | tr -d '\r')"
+# An unset locale on a stock image is en-US; don't restart Android for nothing
+[[ -z "$CUR_LOCALE" ]] && CUR_LOCALE="$(adb -s "$SERIAL" shell getprop ro.product.locale | tr -d '\r')"
+[[ -z "$CUR_LOCALE" ]] && CUR_LOCALE="en-US"
 if [[ -n "$WANT_LOCALE" && "$CUR_LOCALE" != "$WANT_LOCALE" ]]; then
   echo "🌍 setting locale $WANT_LOCALE (was '${CUR_LOCALE:-default}')"
   adb -s "$SERIAL" root >/dev/null 2>&1 || true

@@ -16,9 +16,12 @@ onFlowStart:
     env:
       PRODUCT: ${output.sel.backpack}
 - assertVisible: ${output.sel.backpack}
-- assertVisible:
-    id: ${output.id.price}
-    text: ${output.sel.backpackPrice}
+- scrollUntilVisible:
+    element:
+      id: ${output.id.price}
+      text: ${output.sel.backpackPrice}
+    direction: DOWN
+    timeout: 10000
 - takeScreenshot: reports/screenshots/${SHOT}/1-backpack-name-and-price
 # Back to the catalog
 - back

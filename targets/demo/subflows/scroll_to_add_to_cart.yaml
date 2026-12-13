@@ -1,0 +1,10 @@
+# On a product detail page: scroll the quantity / "Add to cart" row onto the screen.
+# The row (minus, quantity, plus, Add to cart) sits below the product image and price.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: ${output.id.addToCart}
+    direction: DOWN
+    timeout: 15000
+    centerElement: true

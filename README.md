@@ -1,4 +1,4 @@
-# dazn-maestro
+# maestro-suite-demo
 
 A Maestro E2E framework that runs **two app targets on two kinds of infrastructure**:
 
@@ -18,7 +18,7 @@ process gone (see the git history of `apk-check.yml`). So:
 
 - **DAZN** tests run where the app really works: a physical phone.
 - **The demo app** shows the parts DAZN can't: containerised emulators, VPN egress per market,
-  and a region gate, on every PR, without anyone's hardware.
+  and a region gate, in GitHub's cloud, without anyone's hardware.
 
 The demo app's content does not change by region, so the VPN there proves the **infrastructure**
 (traffic exits in the chosen country, the gate passes), not region-specific app behaviour.
@@ -29,19 +29,23 @@ The demo app's content does not change by region, so the VPN there proves the **
 targets/
 ├── dazn/
 │   ├── flows/            config.yaml (workspace), smoke/, regression/
-│   ├── subflows/         bootstrap (config → strings → selectors), launch, login, ...
+│   ├── subflows/         bootstrap (config → strings → selectors), login, ensure_signed_in,
+│   │                     assert_home, profile/ (open_profile, open_row, back_to_profile)
 │   ├── platform/         android/ and ios/ specifics
 │   └── scripts/          strings.js (UI copy per language), selectors.js (output.sel / output.id)
 └── demo/
-    ├── flows/            smoke/login, regression/login_locked_out, regression/login_validation
-    ├── subflows/         bootstrap (+ region gate), launch_clean, open_login, login
+    ├── flows/            smoke/ (3 flows), regression/ (7 flows): see "Demo suite" below
+    ├── subflows/         bootstrap (+ region gate), launch_clean, login, open_product, open_cart,
+    │                     fill_shipping, fill_payment, ...
     └── scripts/          strings.js, selectors.js (IDs and copy taken from the app's source)
 scripts/                  shared: config.js (env → output.cfg), playback.js, api/*.js
 subflows/assert_region.yaml   shared region gate
 env/<target>-<region>.env.example   committed templates; your real copies are gitignored
 api/                      DAZN API contract tests (Playwright), skip until endpoints are configured
 docker-compose.yml        emulator + Maestro;  docker-compose.vpn.yml adds the WireGuard overlay
-tools/                    write_env.sh (CI env files), fetch_demo_app.sh, frame_check.sh, ...
+tools/                    pr_checks.sh, check_flows.py, check_selectors.js (PR gate),
+                          build_report.py, build_allure_results.py (reports),
+                          pick_device.sh, write_env.sh, fetch_demo_app.sh, ...
 ```
 
 Inside a target, a flow's `../../subflows/x.yaml` resolves to that target's own subflows, so the
@@ -98,19 +102,36 @@ Locally, open `reports/index.html` after `./run.sh`. In CI, download the
 | regression | `cart_remove` | removing the only item shows the empty cart |
 | regression | `checkout_complete` | signed-out checkout: login prompt, shipping, payment, review, order placed |
 | regression | `checkout_validation` | empty shipping form shows field errors and does not continue |
-| regression | `logout` | confirm dialog, logged-out message, menu shows Log In |
+| regression | `logout` | confirm dialog, lands on the login screen, menu shows Log In (app 2.3.0 shows no logged-out message) |
 | regression | `login_locked_out` | locked-out user is refused |
 | regression | `login_validation` | empty username / password errors |
 
 PRs that touch demo or shared code run demo smoke; the full suite runs nightly and on demand.
 
+### DAZN suite (real phone)
+
+| Tag | Flow | Covers |
+|---|---|---|
+| smoke | `sign_in` | clears data, logs in from scratch, notification permission dialog → Allow, home header (logo, search, profile) and footer (4 tabs, Home selected) |
+| smoke | `profile_settings` | Profile & Settings opens and every option is listed |
+| regression | `profile_settings_tour` | opens each Profile & Settings option, checks the right page opened, screenshot, back |
+
+Other DAZN tests start with `subflows/ensure_signed_in.yaml`: it relaunches the app keeping its data
+and only logs in if the landing page shows, so tests reuse the session instead of logging in each time.
+
+The tour never taps anything that changes the account or leaves the app (Log out, Delete Account,
+cookie choices, team changes, the browser link), and never screenshots "Edit my profile" (real name
+and email). Screens recorded on a Galaxy S25 (Android 17), DAZN 2.53.94.
+
 ## CI: three workflows
 
-| Workflow | Trigger | Time | Runs on |
+| Workflow (file) | Trigger | Time | Runs on |
 |---|---|---|---|
-| `pr-checks` | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
-| `demo-e2e` | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
-| `dazn-device` | manual only (`api` → `dazn-device`) | depends | GitHub cloud → your phone over Tailscale (adb on port 5555) |
+| **Pr-verification** (`pr-checks.yml`) | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
+| **Demo-e2e-emulator-docker** (`demo-e2e.yml`) | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
+| **DAZN-e2e-physical** (`dazn-device.yml`) | manual only (optional API tests first) | depends | GitHub cloud → your phone over Tailscale (adb on port 5555) |
+
+The demo and DAZN workflows end with a **Publish-allure-reports** job (`publish-allure.yml`, see below).
 
 **`pr-checks`** is the gate. Run the same thing locally with `tools/pr_checks.sh`. It fails a PR when:
 
@@ -124,8 +145,11 @@ PRs that touch demo or shared code run demo smoke; the full suite runs nightly a
 | Credentials | a filled `EMAIL`/`PASSWORD`/`TOKEN` in a DAZN env template |
 | Env templates | a template missing `REGION`, `COUNTRY_CODE`, `LOCALE` or `ANDROID_APP_ID` |
 
-Make **only `pr-checks`** a required status check (Settings → Branches → branch protection on `main`).
-`demo-e2e` skips PRs that don't touch its files, and a skipped required check blocks the merge.
+**Branch protection:** `main` is protected by a ruleset (Settings → Rules → Rulesets): changes go
+through a pull request, force pushes and deletion are blocked, and the **`static`** check (the job in
+`pr-checks.yml`) must pass before merging. Keep it the **only** required check: `demo-e2e` skips PRs
+that don't touch its files, and a skipped required check blocks the merge forever. For demo or DAZN
+changes, wait for the run you started to be green before merging.
 
 ### Allure report (GitHub Pages)
 
@@ -136,7 +160,7 @@ gets an **Open the report** link.
 
 | URL | What |
 |---|---|
-| `https://<owner>.github.io/dazn-maestro/` | index: latest report per target |
+| `https://<owner>.github.io/maestro-suite-demo/` | index: latest report per target |
 | `.../demo/<run>/`, `.../dazn/<run>/` | one report per run (last 20 kept) |
 | `.../demo/latest/`, `.../dazn/latest/` | newest run |
 
@@ -178,13 +202,22 @@ hardware serial (`DAZN_DEVICE_SERIAL`, default `R3CY20S5QWN`), so a wrong IP can
 Never expose adb to the internet with a router port-forward: anyone reaching port 5555 could control
 the phone.
 
+**One automation session at a time.** Android allows a single UI-automation connection. Tools that
+inspect the phone (Maestro Studio, MCP servers, uiautomator dumps) can leave a background program
+holding it, and then Maestro fails with "driver did not start up in time". The job's **Free the
+phone's UI automation** step stops such leftovers before every run, and **Diagnose the phone** logs
+the phone's side when a run fails.
+
 ## Known limits
 
 - **DAZN on emulators/device clouds:** not possible with the sealed store build. A QA build with
   sealing disabled would be needed.
 - **iOS:** needs a simulator `.app` build; no iOS job until one exists.
-- **Selectors (DAZN):** text values in `targets/dazn/scripts/strings.js` beyond the login screen
-  are still unverified guesses.
+- **Selectors (DAZN):** login, home and Profile & Settings were recorded on the device. Profile &
+  Settings rows have no IDs (Compose without test tags), so they match on English text; keys a
+  language block lacks fall back to English. Values marked `VERIFY` in `strings.js` are still guesses.
+- **WebViews:** the in-app web pages (Help, Terms, ...) lose their Android resource-id once loaded.
+  Tests check the native title/close button around them, not the web content.
 - **Docker emulator image:** `budtmo/docker-android` tag and its adb port are verified on first run.
 - **Credentials in logs:** `inputText` values can appear in Maestro debug output. Keep `reports/`
   private.

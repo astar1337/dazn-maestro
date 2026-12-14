@@ -1,0 +1,3 @@
+"DESCRIPTION","DURATION IN MS","NAME","PARENT SUITE","START TIME","STATUS","STOP TIME","SUB SUITE","SUITE","TEST CLASS","TEST METHOD"
+"Flow file: `targets/dazn/flows/smoke/profile_settings.yaml`","137023","Smoke: Profile & Settings lists every option","dazn","2026-12-14","passed","2026-12-14","","smoke","",""
+"Flow file: `targets/dazn/flows/smoke/sign_in.yaml`","99849","Smoke: valid login","dazn","2026-12-14","passed","2026-12-14","","smoke","",""

@@ -55,7 +55,7 @@ seed() {  # retried: MariaDB takes a while to accept connections on first start
 case "${1:-}" in
   up)
     fetch_compose
-    compose up --pull missing -d
+    compose up --pull missing -d mariadb laravel-api web angular-ui   # not cron: the tests don't need it
     wait_for API "$API_URL/status" 60 5
     seed
     wait_for UI "$WEB_URL" 120 5     # ng serve compiles on first start: can take minutes

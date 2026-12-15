@@ -1,0 +1,120 @@
+# Playwright + TypeScript (API + E2E) against Toolshop, started in Docker on the runner.
+#
+#   PR touching web/ -> type check + lint, then every test (~6 min, most of it Toolshop starting)
+#   nightly + manual -> the same, or one tag via the "grep" input
+#
+# No secrets: Toolshop's users are its public seeded accounts.
+
+name: Web-e2e-toolshop
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web-e2e.yml"
+  schedule:
+    - cron: "41 2 * * *"   # nightly, 03:41 Warsaw (winter time); runs from the default branch only
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: "Only tests matching this, e.g. @auth or @api (empty = all)"
+        default: ""
+      sprint:
+        description: "Toolshop version: sprint5, or sprint5-with-bugs to see what the tests catch"
+        default: "sprint5"
+
+concurrency:
+  group: web-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  static:
+    name: typecheck + lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+
+  toolshop:
+    name: api + e2e
+    # Toolshop's prebuilt images are mixed: API + UI are Intel-only, the nginx web server is
+    # ARM-only. So: Intel runner, and QEMU to emulate the one small ARM container.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SPRINT: ${{ inputs.sprint || 'sprint5' }}
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      # Toolshop takes minutes to pull and compile, so it starts in the background
+      # while npm and Chromium install, and we wait for it afterwards.
+      - name: Start Toolshop (Docker, background)
+        run: |
+          nohup ./toolshop.sh up > "$RUNNER_TEMP/toolshop-up.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/toolshop-up.pid"
+
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for Toolshop
+        run: |
+          while kill -0 "$(cat "$RUNNER_TEMP/toolshop-up.pid")" 2>/dev/null; do sleep 5; done
+          cat "$RUNNER_TEMP/toolshop-up.log"
+          grep -q '^UI is up' "$RUNNER_TEMP/toolshop-up.log" || { echo "::error::Toolshop did not start"; exit 1; }
+
+      - name: Run tests
+        run: |
+          args=()
+          [[ -n "${{ inputs.grep }}" ]] && args+=(--grep "${{ inputs.grep }}")
+          npx playwright test "${args[@]}"
+
+      - name: Toolshop logs (only when the run failed)
+        if: failure()
+        run: ./toolshop.sh logs
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report-web
+          path: |
+            web/allure-results/
+            web/playwright-report/
+            web/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  report:
+    needs: toolshop
+    if: always() && needs.toolshop.result != 'skipped' && needs.toolshop.result != 'cancelled'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-allure.yml
+    with:
+      target: web
+      artifact: e2e-report-web

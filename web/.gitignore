@@ -1,0 +1,10 @@
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+allure-results/
+allure-report/
+# Toolshop is cloned here at run time: it's Testsmith's app, never commit it
+.toolshop/
+# Saved logged-in browser state (holds a live token)
+.auth/

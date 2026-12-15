@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       target:
-        description: "demo or dazn (folder on Pages)"
+        description: "demo, dazn or web (folder on Pages)"
         type: string
         required: true
       artifact:

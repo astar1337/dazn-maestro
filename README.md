@@ -1,16 +1,19 @@
 # maestro-suite-demo
 
-A Maestro E2E framework that runs **two app targets on two kinds of infrastructure**:
+End-to-end test suites for **three targets**: two Android apps with **Maestro**, and a web app with
+**Playwright + TypeScript** (API and browser tests):
 
 | Target | App | Where it runs | Why |
 |---|---|---|---|
 | `dazn` | DAZN store app (Android) | **Real phone**, driven from a GitHub runner over Tailscale | The store build is app-sealed: it detects emulators and kills itself |
 | `demo` | [Sauce Labs My Demo App](https://github.com/saucelabs/my-demo-app-android) | **GitHub cloud**: Docker + Android emulator (+ WireGuard VPN) | Not sealed, no native code: runs on x86 emulators, so it exercises the full cloud pipeline |
+| `web` | [Toolshop](https://github.com/testsmith-io/practice-software-testing) (Practice Software Testing) | **GitHub cloud**: the app in Docker on the runner, tests in Playwright | A web shop with a documented REST API and resettable data, for API + E2E testing. Lives in [`web/`](web/README.md) |
 
-Both share one runner (`run.sh`), one config layer (`scripts/config.js`), the region gate and the
-reporting. Each target owns its flows, subflows, UI strings and selectors.
+The two Maestro targets share one runner (`run.sh`), one config layer (`scripts/config.js`), the
+region gate and the reporting. Each owns its flows, subflows, UI strings and selectors. The `web`
+target is a separate Node project in `web/` that shares only the CI conventions and the Allure Pages site.
 
-## Why two targets
+## Why two Android targets
 
 The DAZN Android store build installs on cloud emulators and then dies within seconds: app-sealing
 runtime protection detects the emulator. That was diagnosed from `install-multiple` → launch →
@@ -42,6 +45,7 @@ scripts/                  shared: config.js (env → output.cfg), playback.js, a
 subflows/assert_region.yaml   shared region gate
 env/<target>-<region>.env.example   committed templates; your real copies are gitignored
 api/                      DAZN API contract tests (Playwright), skip until endpoints are configured
+web/                      Playwright + TypeScript suite on Toolshop: see web/README.md
 docker-compose.yml        emulator + Maestro;  docker-compose.vpn.yml adds the WireGuard overlay
 tools/                    pr_checks.sh, check_flows.py, check_selectors.js (PR gate),
                           build_report.py, build_allure_results.py (reports),
@@ -75,6 +79,14 @@ REGION_GATE=off ./run.sh --target demo --region de --tags smoke,regression   # g
 TARGET=demo docker compose --env-file env/demo-de.env up --build --abort-on-container-exit --exit-code-from maestro
 TARGET=demo docker compose -f docker-compose.yml -f docker-compose.vpn.yml --env-file env/demo-de.env up ...
 ```
+
+```bash
+# Web (Toolshop): needs Node 22+ and Docker (or point WEB_URL/API_URL at the hosted copy)
+cd web && npm ci && npx playwright install chromium
+./toolshop.sh up && npm test
+```
+
+Details, commands and the exercise list: [`web/README.md`](web/README.md).
 
 Maestro Studio does not read env files: create a Studio environment per target with the same
 variables, plus `APP_ID` (Android package name).
@@ -123,15 +135,16 @@ The tour never taps anything that changes the account or leaves the app (Log out
 cookie choices, team changes, the browser link), and never screenshots "Edit my profile" (real name
 and email). Screens recorded on a Galaxy S25 (Android 17), DAZN 2.53.94.
 
-## CI: three workflows
+## CI: four workflows
 
 | Workflow (file) | Trigger | Time | Runs on |
 |---|---|---|---|
 | **Pr-verification** (`pr-checks.yml`) | every PR and push to `main` | ~30 s | GitHub cloud, no emulator |
 | **Demo-e2e-emulator-docker** (`demo-e2e.yml`) | PRs touching demo/shared files (smoke); nightly + manual (`smoke,regression`) | 4 / 15 min | GitHub cloud (Docker emulator, VPN if `WG_CONF_<REGION>` is set) |
 | **DAZN-e2e-physical** (`dazn-device.yml`) | manual only (optional API tests first) | depends | GitHub cloud → your phone over Tailscale (adb on port 5555) |
+| **Web-e2e-toolshop** (`web-e2e.yml`) | PRs touching `web/`; nightly + manual (optional `grep` tag, Toolshop version) | ~5 min | GitHub cloud: typecheck + lint, Toolshop in Docker, all Playwright projects |
 
-The demo and DAZN workflows end with a **Publish-allure-reports** job (`publish-allure.yml`, see below).
+The demo, DAZN and web workflows end with a **Publish-allure-reports** job (`publish-allure.yml`, see below).
 
 **`pr-checks`** is the gate. Run the same thing locally with `tools/pr_checks.sh`. It fails a PR when:
 
@@ -147,22 +160,23 @@ The demo and DAZN workflows end with a **Publish-allure-reports** job (`publish-
 
 **Branch protection:** `main` is protected by a ruleset (Settings → Rules → Rulesets): changes go
 through a pull request, force pushes and deletion are blocked, and the **`static`** check (the job in
-`pr-checks.yml`) must pass before merging. Keep it the **only** required check: `demo-e2e` skips PRs
-that don't touch its files, and a skipped required check blocks the merge forever. For demo or DAZN
-changes, wait for the run you started to be green before merging.
+`pr-checks.yml`) must pass before merging. Keep it the **only** required check: `demo-e2e` and `web-e2e` skip PRs
+that don't touch their files, and a skipped required check blocks the merge forever. For demo, DAZN or
+web changes, wait for that workflow's run to be green before merging.
 
 ### Allure report (GitHub Pages)
 
-`demo-e2e` and `dazn-device` each end with a `report` job (`publish-allure.yml`). It turns the run into an
-Allure report: one test per flow, one step per screenshot, Maestro's failure screenshot on failed flows,
-and `smoke`/`regression` suites. The report is published to the `gh-pages` branch, and the run summary
+`demo-e2e`, `dazn-device` and `web-e2e` each end with a `report` job (`publish-allure.yml`). For the Maestro
+targets it turns the run into an Allure report: one test per flow, one step per screenshot, Maestro's
+failure screenshot on failed flows, and `smoke`/`regression` suites. The web suite writes Allure results
+directly (`allure-playwright`), with traces, screenshots and videos attached to failed tests. The report is published to the `gh-pages` branch, and the run summary
 gets an **Open the report** link.
 
 | URL | What |
 |---|---|
 | `https://<owner>.github.io/maestro-suite-demo/` | index: latest report per target |
-| `.../demo/<run>/`, `.../dazn/<run>/` | one report per run (last 20 kept) |
-| `.../demo/latest/`, `.../dazn/latest/` | newest run |
+| `.../demo/<run>/`, `.../dazn/<run>/`, `.../web/<run>/` | one report per run (last 20 kept) |
+| `.../demo/latest/`, `.../dazn/latest/`, `.../web/latest/` | newest run |
 
 Trends and flaky-flow history build up from the second run on.
 
@@ -221,5 +235,9 @@ the phone's side when a run fails.
 - **Docker emulator image:** `budtmo/docker-android` tag and its adb port are verified on first run.
 - **Credentials in logs:** `inputText` values can appear in Maestro debug output. Keep `reports/`
   private.
+- **Toolshop (web):** Testsmith's app, licensed for private, non-commercial use. It is never committed
+  or hosted here: `web/toolshop.sh` fetches its compose file at a pinned commit. Its prebuilt images
+  are mixed-architecture (API/UI Intel-only, web server ARM-only), so CI emulates the ARM one with QEMU;
+  on an Apple Silicon Mac, Docker runs the Intel ones under emulation (slower first start).
 - **Terms:** the DAZN target is a personal portfolio project. Keep the repo private, use an account
   you are entitled to use, and never publish DAZN's APK.

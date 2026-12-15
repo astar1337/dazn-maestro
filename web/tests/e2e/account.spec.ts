@@ -8,7 +8,7 @@ test.describe('My account (signed in)', { tag: ['@e2e', '@account'] }, () => {
   test('opens straight into My account without the login form', async ({ page }) => {
     await page.goto('/account');
 
-    await expect(page.getByTestId('page-title')).toHaveText('My account');
+    await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
     await expect(page.getByTestId('nav-menu')).toBeVisible(); // the signed-in user menu
   });
 

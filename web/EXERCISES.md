@@ -13,9 +13,10 @@ the `QUERY` method) show up there first.
 |---|---|
 | API call + status + JSON schema (zod) | `tests/api/auth.api.spec.ts` |
 | Chaining calls (token → `/users/me`) | `tests/api/auth.api.spec.ts` |
-| Fresh test data by API (fixture with setup) | `src/fixtures.ts` → `newCustomer` |
+| Fresh test data by API, deleted in teardown | `src/fixtures.ts` → `newCustomer` |
+| Custom matcher (`toBeJson`) | `src/fixtures.ts` |
 | Soft assertions over a list | `tests/api/products.api.spec.ts` |
-| Page object + fixture | `src/pages/*`, `tests/e2e/login.spec.ts` |
+| Page object + fixture, role/label locators | `src/pages/*`, `tests/e2e/login.spec.ts` |
 | Signed-in state via API login (`storageState`) | `tests/setup/auth.setup.ts`, `tests/e2e/account.spec.ts` |
 | Watching a real response from the UI (`waitForResponse`) | `tests/e2e/search.spec.ts` |
 | Faking a response (`page.route` + `fulfill`) | `tests/e2e/search.spec.ts` |
@@ -78,5 +79,4 @@ UI
 - [ ] Add `firefox` and `webkit` projects to `playwright.config.ts`
 - [ ] Run only one tag: `npx playwright test --grep @auth`
 - [ ] Open a failed run's trace: `npx playwright show-trace test-results/<test>/trace.zip`
-- [ ] Clean up `newCustomer` after each test: log in as admin and `DELETE /users/{id}`
 - [ ] Switch to the buggy version (`SPRINT=sprint5-with-bugs ./toolshop.sh up`) and see which tests catch which bugs

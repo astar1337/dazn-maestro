@@ -8,7 +8,7 @@ test.describe('Auth API', { tag: ['@api', '@auth'] }, () => {
     const res = await api.login(users.customer);
 
     expect(res.status()).toBe(200);
-    expect(res.headers()['content-type']).toContain('application/json');
+    await expect(res).toBeJson();
     const body = TokenSchema.parse(await res.json()); // fails with a field-by-field message if the shape is wrong
     expect(body.expires_in).toBeGreaterThan(0);
   });
@@ -20,6 +20,7 @@ test.describe('Auth API', { tag: ['@api', '@auth'] }, () => {
     const res = await api.me(token);
 
     expect(res.status()).toBe(200);
+    await expect(res).toBeJson();
     const me = UserSchema.parse(await res.json());
     expect(me.email).toBe(users.customer.email);
   });
@@ -29,6 +30,7 @@ test.describe('Auth API', { tag: ['@api', '@auth'] }, () => {
     const res = await api.login({ email: newCustomer.email, password: 'Wrong-password-1!' });
 
     expect(res.status()).toBe(401);
+    await expect(res).toBeJson(); // errors are part of the contract too
     expect(ErrorSchema.parse(await res.json()).error).toBe('Unauthorized');
   });
 

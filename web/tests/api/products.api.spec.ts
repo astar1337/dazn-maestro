@@ -7,6 +7,7 @@ test.describe('Products API', { tag: ['@api', '@products'] }, () => {
     const res = await api.products();
 
     await expect(res).toBeOK();
+    await expect(res).toBeJson();
     const page = Page(ProductSchema).parse(await res.json());
     expect(page.current_page).toBe(1);
     expect(page.data.length).toBeGreaterThan(0);
@@ -18,6 +19,7 @@ test.describe('Products API', { tag: ['@api', '@products'] }, () => {
     const res = await api.searchProducts('pliers');
 
     await expect(res).toBeOK();
+    await expect(res).toBeJson();
     const { data } = Page(ProductSchema).parse(await res.json());
     expect(data.length).toBeGreaterThan(0);
     for (const product of data) {
@@ -29,6 +31,7 @@ test.describe('Products API', { tag: ['@api', '@products'] }, () => {
     const res = await api.product('01NOTAREALPRODUCTID0000000');
 
     expect(res.status()).toBe(404);
+    await expect(res).toBeJson();
   });
 
   // Yours next: sort by price asc/desc, filter by category, page 2 differs from page 1,

@@ -12,7 +12,7 @@ test.describe('Login', { tag: ['@e2e', '@auth'] }, () => {
     await loginPage.login(users.customer);
 
     await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByTestId('page-title')).toHaveText('My account');
+    await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
   });
 
   test('a wrong password shows an error and keeps you on the login page', async ({ page, loginPage, newCustomer }) => {

@@ -9,8 +9,9 @@ export class ProductsPage {
   readonly noResults: Locator;
 
   constructor(private readonly page: Page) {
-    this.searchBox = page.getByTestId('search-query');
-    this.searchSubmit = page.getByTestId('search-submit');
+    this.searchBox = page.getByRole('textbox', { name: 'Search' });
+    this.searchSubmit = page.getByRole('button', { name: 'Search', exact: true });
+    // Test ids below: these are plain text containers with no role or label of their own
     this.searchTerm = page.getByTestId('search-term');
     this.productNames = page.getByTestId('product-name');
     this.noResults = page.getByTestId('no-results');

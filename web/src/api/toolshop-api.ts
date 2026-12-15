@@ -25,6 +25,10 @@ export class ToolshopApi {
     return this.request.get('/users/me', { headers: auth(token) });
   }
 
+  deleteUser(adminToken: string, id: string): Promise<APIResponse> {
+    return this.request.delete(`/users/${id}`, { headers: auth(adminToken) });
+  }
+
   async tokenFor(creds: Credentials): Promise<string> {
     const res = await this.login(creds);
     await expect(res, `login as ${creds.email}`).toBeOK();

@@ -56,7 +56,9 @@ EXERCISES.md           what to write next, feature by feature
 ## Rules of the house
 
 - One API test and one UI test per feature. They live in `tests/api/<feature>.api.spec.ts` and `tests/e2e/<feature>.spec.ts`.
-- Locators by `data-test` (`page.getByTestId(...)`). No CSS chains, no XPath, no `waitForTimeout`.
+- Locators: `getByRole` > `getByLabel` > `getByTestId` (only for elements with no role or label). No CSS chains, no XPath, no `waitForTimeout`.
+- Every API response gets `await expect(res).toBeJson()`, errors included.
+- Test data you create, you delete: put the cleanup in the fixture's teardown (see `newCustomer`).
 - Never use the seeded customers for wrong-password tests: 3 failures lock the account for every test. Use `newCustomer`.
 - Assertions live in tests, not in page objects.
 - Toolshop is Testsmith's app (private, non-commercial use only). We never commit it or host it; `toolshop.sh` pulls it at run time.

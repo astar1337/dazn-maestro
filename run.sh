@@ -47,13 +47,10 @@ if [[ -z "$DEVICE" && -n "${DEVICE_SERIAL:-}" && "$PLATFORM" == android ]]; then
   DEVICE="$(APP_ID="$APP_ID" tools/pick_device.sh "$DEVICE_SERIAL")" || exit 2
 fi
 
-# Pixel checks are opt-in: only run when explicitly tagged
-[[ ",$TAGS," == *",pixels,"* ]] || EXCLUDE="$EXCLUDE,pixels"
-
 # Every var any target's flows may reference. Unset ones are passed empty on purpose.
 VARS=(REGION COUNTRY_CODE LOCALE REGION_GATE GEO_URL GEO_FIELD
       TEST_EMAIL TEST_PASSWORD LOCKED_OUT_EMAIL
-      TEST_EVENT_DEEPLINK TEST_VOD_DEEPLINK TEST_CLEAR_CONTENT_DEEPLINK SEARCH_TERM
+      SEARCH_TERM
       API_BASE AUTH_PATH TOKEN_FIELD ENTITLEMENTS_PATH ENTITLED_FIELD
       RAILS_PATH RAIL_TITLE_FIELD)
 ENV_ARGS=(-e "APP_ID=$APP_ID")
@@ -74,8 +71,7 @@ else
   FILTER_ARGS=(--include-tags "$TAGS" --exclude-tags "$EXCLUDE")
   LABEL="tags=$TAGS | exclude=$EXCLUDE"
 fi
-mkdir -p reports/frames "reports/debug/$RUN_ID"
-rm -f reports/frames/*.png
+mkdir -p "reports/debug/$RUN_ID"
 rm -rf reports/screenshots reports/index.html   # fresh screenshots per run
 
 DEVICE_ARGS=()
@@ -115,12 +111,6 @@ echo "📸 $SHOTS step screenshot(s) in reports/screenshots"
 # CI builds it after the container exits)
 if command -v python3 >/dev/null 2>&1; then
   python3 tools/build_report.py reports || true
-fi
-
-# Frame check runs for the pixels tag, or when --flow points at a pixels-tagged file
-if { [[ -z "$FLOW" ]] && [[ ",$TAGS," == *",pixels,"* ]]; } ||
-   { [[ -n "$FLOW" ]] && grep -qE '^[[:space:]]*-[[:space:]]*pixels\b' "$FLOW"; }; then
-  tools/frame_check.sh reports/frames "${VIDEO_BOX:-}" || STATUS=1
 fi
 
 exit $STATUS

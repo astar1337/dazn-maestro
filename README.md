@@ -41,7 +41,7 @@ targets/
     ├── subflows/         bootstrap (+ region gate), launch_clean, login, open_product, open_cart,
     │                     fill_shipping, fill_payment, ...
     └── scripts/          strings.js, selectors.js (IDs and copy taken from the app's source)
-scripts/                  shared: config.js (env → output.cfg), playback.js, api/*.js
+scripts/                  shared: config.js (env → output.cfg), api/*.js
 subflows/assert_region.yaml   shared region gate
 env/<target>-<region>.env.example   committed templates; your real copies are gitignored
 api/                      DAZN API contract tests (Playwright), skip until endpoints are configured

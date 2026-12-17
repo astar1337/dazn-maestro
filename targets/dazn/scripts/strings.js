@@ -53,7 +53,6 @@ var STRINGS = {
     tabAccount: '(?i)my account|account|more',
     searchField: '(?i)search.*',
     signOut: '(?i)sign out|log out',
-    playButton: '(?i)play|watch( now)?|resume',
     offlineError: '(?i).*(no internet|offline|connection).*',
     osPermissionDeny: "(?i)don.t allow|deny",
     landingLogin: 'Log in',                      // confirmed on device
@@ -73,7 +72,6 @@ var STRINGS = {
     tabAccount: '(?i)mein konto|konto|mehr',
     searchField: '(?i)such.*',
     signOut: '(?i)abmelden|ausloggen',
-    playButton: '(?i)abspielen|ansehen|jetzt ansehen|fortsetzen',
     offlineError: '(?i).*(keine internet|offline|verbindung).*',
     osPermissionDeny: '(?i)nicht zulassen|nicht erlauben|ablehnen',
     landingLogin: 'Anmelden',                    // VERIFY on a German-language device
@@ -93,7 +91,6 @@ var STRINGS = {
     tabAccount: '(?i)moje konto|konto|więcej',
     searchField: '(?i)szukaj.*',
     signOut: '(?i)wyloguj( się)?',
-    playButton: '(?i)odtwórz|oglądaj|wznów',
     offlineError: '(?i).*(brak internetu|offline|połączeni).*',
     osPermissionDeny: '(?i)nie zezwalaj|odmów',
     landingLogin: 'Zaloguj się|Zaloguj',         // VERIFY on a Polish-language device

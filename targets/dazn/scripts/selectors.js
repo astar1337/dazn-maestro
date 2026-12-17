@@ -27,7 +27,6 @@ output.sel = {
   tabAccount: s.tabAccount,
   searchField: s.searchField,
   signOut: s.signOut,
-  playButton: s.playButton,
   offlineError: s.offlineError,
   osPermissionDeny: s.osPermissionDeny,
   landingLogin: s.landingLogin,
@@ -61,9 +60,7 @@ output.sel = {
   languageTitle: s.languageTitle,
   editProfileTitle: s.editProfileTitle,
   editTeamTitle: s.editTeamTitle,
-  sheetClose: s.sheetClose,
-  // Player time label, e.g. 0:42 / 12:05 / 1:02:03 (not language-specific)
-  elapsedTime: '\\d{1,2}:\\d{2}(:\\d{2})?'
+  sheetClose: s.sheetClose
 };
 
 var ids = {

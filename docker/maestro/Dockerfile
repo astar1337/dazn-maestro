@@ -4,7 +4,7 @@ ARG MAESTRO_VERSION=2.13.0
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      curl unzip ca-certificates adb imagemagick \
+      curl unzip ca-certificates adb \
  && rm -rf /var/lib/apt/lists/*
 
 # Pin the CLI version so CI runs are reproducible

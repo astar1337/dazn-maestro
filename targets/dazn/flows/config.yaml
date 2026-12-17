@@ -1,6 +1,6 @@
 # DAZN target workspace. Run: ./run.sh --target dazn --region pl
 # (equivalent to: maestro test targets/dazn/flows/ with the env from env/dazn-pl.env)
-# Tag filtering beyond this (smoke/regression/pixels/android-only) is done by run.sh.
+# Tag filtering beyond this (smoke/regression/android-only) is done by run.sh.
 flows:
   - "smoke/*"
   - "regression/*"
